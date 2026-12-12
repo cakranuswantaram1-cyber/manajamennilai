@@ -3146,6 +3146,136 @@
         if (!r.isConfirmed) return;
         db.settings.rdmAlamat = r.value; saveDB(); toast('Alamat disimpan', 'success');
     }
+    /* ---- Impor nilai dari file Rekap RDM (PDF/gambar), dibaca dengan OCR ---- */
+    function rrMuatSkrip(src, nama) {
+        if (window[nama]) return Promise.resolve();
+        return new Promise((ok, gagal) => {
+            const sc = document.createElement('script'); sc.src = src;
+            sc.onload = () => ok(); sc.onerror = () => { sc.remove(); gagal(new Error('Perlu internet untuk memuat pembaca file')); };
+            document.head.appendChild(sc);
+        });
+    }
+    function rrGaris(px, w, h) { /* cari garis tabel pada gambar */
+        const gelap = (x, y) => { const i = (y * w + x) * 4; return px[i] * .3 + px[i + 1] * .59 + px[i + 2] * .11 < 110; };
+        const rapat = a => a.reduce((o, v) => { const g = o[o.length - 1]; if (g && v.p - g.q <= 3) g.q = v.p; else o.push({ p: v.p, q: v.p, a: v.a, b: v.b }); return o; }, []).map(g => ({ p: Math.round((g.p + g.q) / 2), a: g.a, b: g.b }));
+        const tegak = [];
+        for (let x = 0; x < w; x++) {
+            let n = 0, max = 0, akhir = 0;
+            for (let y = 0; y < h; y++) { if (gelap(x, y)) { if (++n > max) { max = n; akhir = y; } } else n = 0; }
+            if (max > h * .25) tegak.push({ p: x, a: akhir - max + 1, b: akhir });
+        }
+        const V = rapat(tegak);
+        if (V.length < 15) return null;
+        const kol = V.slice(-14), atas = Math.min(...kol.map(v => v.a)), bawah = Math.max(...kol.map(v => v.b)), datar = [];
+        const x0 = kol[0].p, x1 = kol[13].p;
+        for (let y = Math.max(0, atas - 3); y <= Math.min(h - 1, bawah + 3); y++) {
+            let n = 0; for (let x = x0; x <= x1; x++) if (gelap(x, y)) n++;
+            if (n > (x1 - x0) * .9) datar.push({ p: y });
+        }
+        return { nama: V[V.length - 15].p, kol: kol.map(v => v.p), baris: rapat(datar).map(g => g.p), atas };
+    }
+    function rrPotong(cv, x, y, w, h) { /* potong sel, buang watermark, perbesar */
+        const k = document.createElement('canvas'), s = 2, p = 12; k.width = w * s + p * 2; k.height = h * s + p * 2;
+        const c = k.getContext('2d', { willReadFrequently: true }); c.fillStyle = '#fff'; c.fillRect(0, 0, k.width, k.height);
+        c.drawImage(cv, x, y, w, h, p, p, w * s, h * s);
+        const d = c.getImageData(0, 0, k.width, k.height); let min = k.height, max = 0;
+        for (let i = 0; i < d.data.length; i += 4) {
+            const hit = d.data[i] * .3 + d.data[i + 1] * .59 + d.data[i + 2] * .11 < 150;
+            d.data[i] = d.data[i + 1] = d.data[i + 2] = hit ? 0 : 255;
+            if (hit) { const yy = Math.floor(i / 4 / k.width); if (yy < min) min = yy; if (yy > max) max = yy; }
+        }
+        c.putImageData(d, 0, 0);
+        return { k, tinggi: max - min + 1 };
+    }
+    function rrMirip(a, b) {
+        const g = t => { const s = String(t).replace(/^[A-Z]\.\s*/, '').toLowerCase().replace(/[^a-z]/g, ''), o = []; for (let i = 0; i < s.length - 1; i++) o.push(s.slice(i, i + 2)); return o; };
+        const A = g(a), B = g(b), n = A.length + B.length; let c = 0;
+        A.forEach(x => { const i = B.indexOf(x); if (i >= 0) { c++; B.splice(i, 1); } });
+        return n ? 2 * c / n : 0;
+    }
+    async function rrHalaman(file) {
+        const hal = [];
+        if (/^image\//.test(file.type)) {
+            const img = await createImageBitmap(file), cv = document.createElement('canvas'), s = 1700 / img.width;
+            cv.width = 1700; cv.height = Math.round(img.height * s); cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height); return [cv];
+        }
+        const BASE = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
+        await rrMuatSkrip(BASE + 'pdf.min.js', 'pdfjsLib');
+        pdfjsLib.GlobalWorkerOptions.workerSrc = BASE + 'pdf.worker.min.js';
+        const pdf = await pdfjsLib.getDocument({ data: await file.arrayBuffer(), isEvalSupported: false }).promise;
+        for (let i = 1; i <= pdf.numPages; i++) {
+            const p = await pdf.getPage(i), vp = p.getViewport({ scale: 1700 / p.getViewport({ scale: 1 }).width }), cv = document.createElement('canvas');
+            cv.width = Math.round(vp.width); cv.height = Math.round(vp.height);
+            const c = cv.getContext('2d'); c.fillStyle = '#fff'; c.fillRect(0, 0, cv.width, cv.height);
+            await p.render({ canvasContext: c, viewport: vp }).promise; hal.push(cv);
+        }
+        return hal;
+    }
+    async function rrBacaHalaman(cv, ocr, namaFile) {
+        const G = rrGaris(cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data, cv.width, cv.height);
+        if (!G) return null;
+        const baca = async (kanvas, psm, daftar) => { await ocr.setParameters({ tessedit_pageseg_mode: psm, tessedit_char_whitelist: daftar }); return (await ocr.recognize(kanvas)).data.text.trim(); };
+        const mapel = rrMapel().filter(r => !r.h), v = {}, rata = {}, asing = [];
+        for (let i = 0; i < G.baris.length - 1; i++) {
+            const y = G.baris[i] + 4, t = G.baris[i + 1] - y - 3; if (t < 8) continue;
+            const sel = [];
+            for (let j = 0; j < 13; j++) {
+                const x = G.kol[j] + 4, c = rrPotong(cv, x, y, G.kol[j + 1] - x - 3, t);
+                if (c.tinggi < 18) continue; /* kosong atau tanda "-" */
+                const n = num((await baca(c.k, '7', '0123456789')).replace(/\D/g, ''));
+                if (n !== null && n <= 100) sel[j] = n;
+            }
+            if (!Object.keys(sel).length) continue;
+            const x = G.nama + 4, teks = (await baca(rrPotong(cv, x, y, G.kol[0] - x - 3, t).k, '6', '')).replace(/\s+/g, ' ');
+            const r = mapel.map(m => [rrMirip(teks, m.n), m]).sort((a, b) => b[0] - a[0])[0];
+            if (!r || r[0] < .6) { if (teks && !/jumlah/i.test(teks) && Object.keys(sel).some(j => j < 12)) asing.push(teks); continue; }
+            RR_KEYS.forEach((k, j) => { if (sel[j] !== undefined) (v[r[1].n] || (v[r[1].n] = {}))[k] = sel[j]; });
+            if (sel[12] !== undefined) rata[r[1].n] = sel[12];
+        }
+        const atas = (await baca(rrPotong(cv, 0, 0, cv.width, G.atas).k, '6', '')).replace(/[ \t]+/g, ' ');
+        const f = namaFile.match(/^Rekap[_ ]+(.+?)[_ ]+(\d{10})/i), ambil = re => ((atas.match(re) || [])[1] || '').trim();
+        const nama = (f ? f[1].replace(/_/g, ' ') : ambil(/NAMA\s*:?\s*(.+?)\s*(?:Madrasah|$)/m)).trim();
+        const e = { nama, nis: ambil(/NIS\b[^\d\n]{0,6}(\d{8,})/), nisn: f ? f[2] : ambil(/NISN[^\d\n]{0,6}(\d{8,})/), v };
+        const H = rrHitung(e);
+        const beda = Object.keys(rata).filter(n => H.rata[n] !== rata[n]).map(n => n.replace(/^[A-Z]\.\s/, ''));
+        return { e, beda, asing };
+    }
+    async function rrImpor(ev) {
+        const files = [...ev.target.files]; ev.target.value = '';
+        if (!files.length) return;
+        const pesan = t => { const el = Swal.getHtmlContainer(); if (el) el.textContent = t; };
+        Swal.fire({ title: 'Membaca rekap RDM', text: 'Menyiapkan pembaca...', allowOutsideClick: false, showConfirmButton: false, didOpen: () => Swal.showLoading() });
+        let ocr; const hasil = [], gagal = [];
+        try {
+            await rrMuatSkrip('https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js', 'Tesseract');
+            ocr = await Tesseract.createWorker('eng');
+            for (let i = 0; i < files.length; i++) {
+                try {
+                    const hal = await rrHalaman(files[i]);
+                    for (let h = 0; h < hal.length; h++) {
+                        pesan(`File ${i + 1} dari ${files.length}, halaman ${h + 1}. Mohon tunggu.`);
+                        const r = await rrBacaHalaman(hal[h], ocr, hal.length > 1 ? '' : files[i].name);
+                        if (r && r.e.nama && Object.keys(r.e.v).length) hasil.push(r); else gagal.push(files[i].name + (hal.length > 1 ? ' hal. ' + (h + 1) : ''));
+                    }
+                } catch (err) { console.error(err); gagal.push(files[i].name); }
+            }
+        } catch (err) { return Swal.fire({ icon: 'error', title: 'Gagal membaca', text: err.message || String(err) }); }
+        finally { if (ocr) await ocr.terminate(); }
+        if (!hasil.length) return Swal.fire({ icon: 'error', title: 'Tidak terbaca', text: 'Tabel rekap tidak ditemukan. Pakai file PDF asli Rekap Hasil Belajar dari RDM.' });
+        const baris = hasil.map(r => `<li><b>${esc(r.e.nama)}</b>: ${rrTerisi(r.e)} nilai${r.beda.length ? `<br><span class="text-amber-400">Periksa (rata-rata tidak cocok): ${r.beda.map(esc).join(', ')}</span>` : ''}${r.asing.length ? `<br><span class="text-amber-400">Mapel tidak dikenali: ${r.asing.map(esc).join(', ')}</span>` : ''}</li>`).join('');
+        const ok = await Swal.fire({ title: 'Hasil bacaan', width: 520, showCancelButton: true, confirmButtonText: 'Simpan', cancelButtonText: 'Batal', confirmButtonColor: '#059669', cancelButtonColor: '#334155',
+            html: `<ul class="text-left text-xs space-y-2 max-h-72 overflow-auto">${baris}</ul>${gagal.length ? `<p class="text-xs text-red-400 mt-2">Gagal dibaca: ${gagal.map(esc).join(', ')}</p>` : ''}` });
+        if (!ok.isConfirmed) return;
+        hasil.forEach(({ e }, i) => {
+            const x = rrList().find(a => (e.nisn && a.nisn === e.nisn) || rpBersih(a.nama) === rpBersih(e.nama));
+            if (!x) return rrList().push({ id: uid() + i, ...e });
+            x.nis = x.nis || e.nis; x.nisn = x.nisn || e.nisn; x.v = x.v || {};
+            Object.entries(e.v).forEach(([m, n]) => { x.v[m] = { ...x.v[m], ...n }; });
+        });
+        saveDB(); if (hasil.length === 1) rrId = (rrList().find(a => rpBersih(a.nama) === rpBersih(hasil[0].e.nama) || a.nisn === hasil[0].e.nisn) || {}).id || null;
+        renderRekapRdm(); toast('Nilai dari rekap RDM disimpan');
+    }
+
     /* ---- cetak / PDF ---- */
     function rrHtml(e, tgl) {
         const t = db.settings, rows = rrMapel(), H = rrHitung(e), k = ttdCfg().kepsek, dots = '(.......................................)';
@@ -3198,6 +3328,8 @@
             <p class="text-[11px] text-slate-400">Ketik nilai dari rekap RDM tiap siswa (kelas I–VI, Ganjil/Genap). Rata-rata dan Jumlah dihitung otomatis, lalu bisa dicetak atau disimpan sebagai PDF dengan format yang sama.</p>
             <div class="grid grid-cols-2 gap-2"><button onclick="rrTambah()" class="${BTN1}"><i class="fas fa-user-plus mr-1.5"></i>Tambah Siswa</button><button onclick="rrDariKelas()" class="${BTN2}"><i class="fas fa-users mr-1.5"></i>Ambil dari Kelas</button>
             <button onclick="rrMapelUbah()" class="${BTN2}"><i class="fas fa-list-ul mr-1.5"></i>Daftar Mapel</button><button onclick="rrAlamat()" class="${BTN2}"><i class="fas fa-location-dot mr-1.5"></i>Alamat Kop</button></div>
+            <button onclick="document.getElementById('rr-file').click()" class="${BTN1} w-full"><i class="fas fa-file-import mr-1.5"></i>Impor Nilai dari File Rekap RDM (PDF)</button>
+            <input type="file" id="rr-file" accept="application/pdf,.pdf,image/*" multiple class="hidden" onchange="rrImpor(event)">
             ${L.length ? `<button onclick="rrCetak()" class="${BTN2} w-full"><i class="fas fa-file-pdf mr-1.5"></i>Cetak / PDF semua siswa (1 halaman per siswa)</button>` : ''}</div>`;
         const kartu = L.length ? `<div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">${L.map(e => `<div class="bg-slate-900 p-3 rounded-2xl border border-slate-800 flex items-center gap-3">
             <button onclick="rrBuka('${e.id}')" class="flex-1 min-w-0 text-left"><p class="text-sm font-bold text-slate-100 truncate">${esc(e.nama)}</p><p class="text-[10px] text-slate-500">${rrTerisi(e)} nilai terisi${e.nisn ? ' · NISN ' + esc(e.nisn) : ''}</p></button>
