@@ -164,6 +164,7 @@
                     <button onclick="switchTab('perbaikan')" id="btn-perbaikan" class="nav-link w-full flex items-center gap-3 px-3 py-2.5 rounded-xl font-semibold text-slate-400 hover:bg-slate-800 hover:text-accent-400 transition"><i class="fas fa-arrow-trend-up w-5 text-center"></i><span>Perbaikan Nilai</span></button>
                     <button onclick="switchTab('rekap')" id="btn-rekap" class="nav-link w-full flex items-center gap-3 px-3 py-2.5 rounded-xl font-semibold text-slate-400 hover:bg-slate-800 hover:text-accent-400 transition"><i class="fas fa-ranking-star w-5 text-center"></i><span>Rekap &amp; Analisis</span></button>
                     <button onclick="switchTab('rapor')" id="btn-rapor" class="nav-link w-full flex items-center gap-3 px-3 py-2.5 rounded-xl font-semibold text-slate-400 hover:bg-slate-800 hover:text-accent-400 transition"><i class="fas fa-file-signature w-5 text-center"></i><span>Nilai Rapor</span></button>
+                    <button onclick="switchTab('riwayat')" id="btn-riwayat" class="nav-link w-full flex items-center gap-3 px-3 py-2.5 rounded-xl font-semibold text-slate-400 hover:bg-slate-800 hover:text-accent-400 transition"><i class="fas fa-clock-rotate-left w-5 text-center"></i><span>Riwayat Nilai</span></button>
                     <div class="my-2 border-t border-slate-800"></div>
                     <div class="px-3 py-1 text-[10px] uppercase font-black text-slate-600 tracking-wider">Guru Mapel</div>
                     <button onclick="switchTab('gmapel')" id="btn-gmapel" class="nav-link w-full flex items-center gap-3 px-3 py-2.5 rounded-xl font-semibold text-slate-400 hover:bg-slate-800 hover:text-accent-400 transition"><i class="fas fa-layer-group w-5 text-center"></i><span>Mapel Banyak Kelas</span></button>
@@ -303,6 +304,7 @@
                             <div id="kl-actions" class="hidden flex gap-2 pt-1">
                                 <button onclick="ubahKelas()" class="bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold px-3 py-2.5 rounded-xl transition"><i class="fas fa-pen mr-1.5"></i>Ubah nama</button>
                                 <button onclick="hapusKelas()" class="bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/30 text-xs font-bold px-3 py-2.5 rounded-xl transition"><i class="fas fa-trash mr-1.5"></i>Hapus kelas</button>
+                                <button onclick="naikKelas()" class="bg-accent-600/20 border border-accent-600/40 text-accent-400 hover:bg-accent-600 hover:text-white text-xs font-bold px-3 py-2.5 rounded-xl transition"><i class="fas fa-turn-up mr-1.5"></i>Naik kelas</button>
                             </div>
                         </div>
                         <div id="sw-bar" class="bg-slate-900 p-4 rounded-2xl border border-slate-800 flex flex-wrap gap-3 items-center">
@@ -360,6 +362,7 @@
                     </section>
 
 <section id="tab-gmapel-view" class="tab-content hidden space-y-4"><div id="gm-box" class="space-y-4"></div></section>
+<section id="tab-riwayat-view" class="tab-content hidden space-y-4"><div id="rw-box" class="space-y-4"></div></section>
 <!-- TAB:END -->
                 </main>
             </div>
@@ -386,7 +389,7 @@
     // Tambah koleksi data baru di sini. Kunci yang belum ada otomatis terisi saat memuat data lama.
     const DEFAULT_DB = { kelas: [], siswa: [], ujian: [], nilai: {}, rapor: {}, gmapel: [], settings: { nama: 'Nilai Ujian Pro', guru: '', tahun: '', kkm: 75, lastBackup: null, kelasAktif: null, ujianAktif: null } };
     // Daftar tab: id -> judul header. Setiap tab butuh tombol (btn-<id>) dan section (tab-<id>-view).
-    const TABS = { dashboard: 'Dashboard', input: 'Input Nilai', rekap: 'Rekap & Analisis', nharian: 'Nilai Ulangan Harian', nsts: 'Nilai STS', nsas: 'Nilai SAS', rdm: 'Sumatif (Format RDM)', perbaikan: 'Perbaikan Nilai', rapor: 'Nilai Rapor', gmapel: 'Guru Mapel (Banyak Kelas)', kelas: 'Kelas & Siswa', ujian: 'Daftar Ujian', ttd: 'Tanda Tangan', pengaturan: 'Pengaturan' };
+    const TABS = { dashboard: 'Dashboard', input: 'Input Nilai', rekap: 'Rekap & Analisis', nharian: 'Nilai Ulangan Harian', nsts: 'Nilai STS', nsas: 'Nilai SAS', rdm: 'Sumatif (Format RDM)', perbaikan: 'Perbaikan Nilai', rapor: 'Nilai Rapor', gmapel: 'Guru Mapel (Banyak Kelas)', kelas: 'Kelas & Siswa', ujian: 'Daftar Ujian', ttd: 'Tanda Tangan', pengaturan: 'Pengaturan', riwayat: 'Riwayat Nilai Kelas Sebelumnya' };
 
     let db = loadDB();
     (function rapikanJenis() { let ubah = false; db.ujian.forEach(u => { const j = jenisUjian(u); if (u.jenis !== j && String(u.jenis || '').toLowerCase() !== 'auto') { u.jenis = j; ubah = true; } }); if (ubah) saveDB(); })();
@@ -455,6 +458,7 @@
         if (id === 'ujian') renderUjian();
         if (id === 'ttd') renderTtd();
         if (id === 'pengaturan') renderPengaturan();
+        if (id === 'riwayat') renderRiwayat();
         document.querySelector('main').scrollTo({ top: 0 });
     }
 
@@ -2226,6 +2230,45 @@
         db.settings.kelasAktif = null; db.settings.ujianAktif = null;
         saveDB(); renderKelas(); toast('Kelas dihapus');
     }
+    /* Naik kelas: siswa disalin ke kelas baru (mis. 5 -> 6). Kelas lama + nilainya tetap utuh sebagai riwayat. */
+    function naikNamaBaru(n) {
+        const d = String(n).match(/\d+/);
+        if (d) return String(n).replace(/\d+/, +d[0] + 1);
+        const RM = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
+        return String(n).replace(/\b(VIII|VII|VI|IV|IX|III|II|V|X|I)\b/i, m => { const i = RM.indexOf(m.toUpperCase()); return i >= 0 && i < RM.length - 1 ? RM[i + 1] : m; });
+    }
+    async function naikKelas() {
+        const lama = kelasById(db.settings.kelasAktif); if (!lama) return;
+        const sis = siswaDi(lama.id);
+        if (!sis.length) return toast('Kelas ini belum punya siswa', 'info');
+        const r = await Swal.fire({ title: 'Naik kelas dari ' + esc(lama.nama), width: 480, showCancelButton: true, confirmButtonText: 'Naikkan', cancelButtonText: 'Batal', confirmButtonColor: '#059669', cancelButtonColor: '#334155',
+            html: `<div class="text-left space-y-3"><label class="block text-[11px] font-semibold text-slate-400">Nama kelas baru<input id="f-naik-nama" class="field mt-1" value="${esc(naikNamaBaru(lama.nama))}"></label>
+                <label class="flex items-center gap-3 text-xs font-semibold text-slate-300"><input id="f-naik-mapel" type="checkbox" checked style="width:18px;height:18px">Salin daftar mata pelajaran &amp; KKM (nilai dikosongkan)</label>
+                <div class="text-[11px] font-semibold text-slate-400">Siswa yang naik <span class="font-normal text-slate-500">(hilangkan centang untuk siswa tidak naik)</span></div>
+                <div style="max-height:40vh;overflow:auto" class="space-y-1">${sis.map(s => `<label class="flex items-center gap-3 text-xs text-slate-200 bg-slate-950 rounded-lg px-3 py-2"><input type="checkbox" data-naik="${s.id}" checked style="width:18px;height:18px"><span class="truncate">${esc(s.nama)}</span></label>`).join('')}</div>
+                <p class="text-[10px] text-slate-500">Kelas lama beserta nilainya tetap tersimpan dan muncul di menu Riwayat Nilai.</p></div>`,
+            preConfirm: () => {
+                const nama = document.getElementById('f-naik-nama').value.trim();
+                if (!nama) { Swal.showValidationMessage('Nama kelas baru wajib diisi'); return false; }
+                if (nama.toLowerCase() === lama.nama.toLowerCase()) { Swal.showValidationMessage('Nama kelas baru harus berbeda dari kelas lama'); return false; }
+                const ids = [...document.querySelectorAll('input[data-naik]')].filter(c => c.checked).map(c => c.dataset.naik);
+                if (!ids.length) { Swal.showValidationMessage('Pilih minimal satu siswa'); return false; }
+                return { nama, ids, mapel: document.getElementById('f-naik-mapel').checked };
+            } });
+        if (!r.isConfirmed) return;
+        let baru = db.kelas.find(k => k.nama.toLowerCase() === r.value.nama.toLowerCase());
+        if (!baru) { baru = { id: uid(), nama: r.value.nama }; db.kelas.push(baru); }
+        const ada = new Set(siswaDi(baru.id).map(s => rpBersih(s.nama)));
+        let n = 0;
+        sis.filter(s => r.value.ids.includes(s.id) && !ada.has(rpBersih(s.nama))).forEach(s => { db.siswa.push({ ...s, id: uid() + n, kelasId: baru.id }); n++; });
+        if (r.value.mapel) {
+            const R = rpR(baru.id), Rl = rpR(lama.id);
+            Rl.mapel.forEach((m, i) => { if (!R.mapel.some(x => rpBersih(x.nama) === rpBersih(m.nama))) R.mapel.push({ id: uid() + 'm' + i, nama: m.nama, kkm: m.kkm ?? '', sas: '' }); });
+            if (!R.aktif && R.mapel[0]) R.aktif = R.mapel[0].id;
+        }
+        db.settings.kelasAktif = baru.id; db.settings.rwKelas = baru.id; saveDB(); renderKelas();
+        toast(n + ' siswa naik ke ' + baru.nama);
+    }
     const formSiswa = (s = {}) => `<div class="text-left space-y-3"><input id="f-nama" class="field" placeholder="Nama siswa" value="${esc(s.nama || '')}"><input id="f-nis" class="field" placeholder="NIS (opsional)" value="${esc(s.nis || '')}"><input id="f-nisn" class="field" inputmode="numeric" placeholder="NISN (opsional)" value="${esc(s.nisn || '')}"></div>`;
     const bacaSiswa = () => {
         const nama = document.getElementById('f-nama').value.trim();
@@ -2821,6 +2864,187 @@
             ${tbl}
             <p class="text-[10px] text-slate-500">Nilai Akhir dihitung sama seperti menu Nilai Rapor. Merah = di bawah KKM kelas tersebut.</p></div>`;
         box.innerHTML = head + chips + ring + `<div class="grid grid-cols-1 lg:grid-cols-2 gap-4">${kartu}</div>` + gabung;
+    }
+
+    /* ============================================================
+       RIWAYAT NILAI KELAS SEBELUMNYA
+       Nilai Akhir rapor tiap siswa kelas aktif dari kelas-kelas sebelumnya (mis. kelas 5 -> kelas 4, 3, ...).
+       Siswa dicocokkan antar kelas lewat nama (huruf besar/kecil dan tanda baca diabaikan).
+       ============================================================ */
+    const RW_ROMAWI = { I: 1, II: 2, III: 3, IV: 4, V: 5, VI: 6 };
+    function rwTingkat(k) {
+        const n = String(k.nama || ''), d = n.match(/\d+/);
+        if (d) return +d[0];
+        const r = n.toUpperCase().match(/\b(VI|IV|V|III|II|I)\b/);
+        return r ? RW_ROMAWI[r[1]] : null;
+    }
+    function rwKelasUrut() {
+        return db.kelas.map((k, i) => ({ k, i, t: rwTingkat(k) }))
+            .sort((a, b) => (a.t ?? 1e9) - (b.t ?? 1e9) || a.i - b.i).map(x => x.k);
+    }
+    function rwKid() {
+        const urut = rwKelasUrut();
+        if (kelasById(db.settings.rwKelas)) return db.settings.rwKelas;
+        if (kelasById(db.settings.kelasAktif)) return db.settings.kelasAktif;
+        return urut.length ? urut[urut.length - 1].id : null;
+    }
+    function rwKelasSet(id) { db.settings.rwKelas = id; saveDB(); renderRiwayat(); }
+    function rwModeSet(v) { db.settings.rwMode = v; saveDB(); renderRiwayat(); }
+    function rwMapelSet(v) { db.settings.rwMapel = v; saveDB(); renderRiwayat(); }
+    /* Data satu kelas: peta nama-siswa -> { s, mp (nilai akhir tiap mapel), rata, n, total } */
+    function rwKelasData(k) {
+        const R = rpR(k.id), out = new Map();
+        siswaDi(k.id).forEach(s => {
+            const mp = new Map(); let jml = 0, n = 0;
+            R.mapel.forEach(m => {
+                const v = rpNilai(R, m, s).akhir;
+                mp.set(rpBersih(m.nama), { v, kkm: kkmMapel(m), nama: m.nama });
+                if (v !== null) { jml += v; n++; }
+            });
+            out.set(rpBersih(s.nama), { s, mp, rata: n ? Math.round(jml / n * 100) / 100 : null, n, total: R.mapel.length });
+        });
+        return out;
+    }
+    const rwRata = arr => { const v = arr.filter(x => x !== null && x !== undefined); return v.length ? Math.round(v.reduce((a, b) => a + b, 0) / v.length * 100) / 100 : null; };
+    function rwData() {
+        const kid = rwKid(), cur = kelasById(kid), tCur = cur ? rwTingkat(cur) : null;
+        const prev = rwKelasUrut().filter(k => k.id !== kid && (tCur === null || rwTingkat(k) === null || rwTingkat(k) < tCur));
+        const cols = [...prev, cur], dat = cols.map(rwKelasData);
+        const mode = db.settings.rwMode === 'mapel' ? 'mapel' : 'rata';
+        const opsi = new Map();
+        [cur, ...prev].forEach(k => rpR(k.id).mapel.forEach(m => { if (!opsi.has(rpBersih(m.nama))) opsi.set(rpBersih(m.nama), m.nama); }));
+        const mKey = opsi.has(db.settings.rwMapel) ? db.settings.rwMapel : (opsi.size ? [...opsi.keys()][0] : '');
+        const rows = siswaDi(kid).map(s => {
+            const key = rpBersih(s.nama);
+            const cells = cols.map((k, i) => {
+                const d = dat[i].get(key);
+                if (!d) return { v: null, kkm: db.settings.kkm, ada: false };
+                if (mode === 'rata') return { v: d.rata, kkm: db.settings.kkm, ada: true };
+                const x = d.mp.get(mKey);
+                return { v: x ? x.v : null, kkm: x ? x.kkm : db.settings.kkm, ada: true };
+            });
+            const lalu = cells.slice(0, -1), now = cells[cells.length - 1].v;
+            let lp = null; for (let i = lalu.length - 1; i >= 0; i--) if (lalu[i].v !== null) { lp = lalu[i].v; break; }
+            return { s, cells, now, rataLalu: rwRata(lalu.map(c => c.v)), tren: now !== null && lp !== null ? Math.round((now - lp) * 100) / 100 : null, punya: lalu.some(c => c.ada) };
+        });
+        return { kid, cur, prev, cols, mode, opsi, mKey, rows, nm: mode === 'mapel' ? (opsi.get(mKey) || '') : '' };
+    }
+    const rwTrenHtml = t => t === null ? '<span class="text-slate-600">–</span>'
+        : t > 0 ? `<span class="text-emerald-400 font-bold whitespace-nowrap"><i class="fas fa-arrow-up text-[9px] mr-0.5"></i>${fmtN(t)}</span>`
+        : t < 0 ? `<span class="text-red-400 font-bold whitespace-nowrap"><i class="fas fa-arrow-down text-[9px] mr-0.5"></i>${fmtN(Math.abs(t))}</span>`
+        : '<span class="text-slate-400 font-bold">=</span>';
+    const rwTrenTeks = (t, f) => t === null ? '' : t > 0 ? '+' + f(t) : t < 0 ? '-' + f(Math.abs(t)) : '0';
+    /* Tabel untuk Salin / CSV / Cetak */
+    function rwTabel(D, f) {
+        return [['No', 'Nama', ...D.cols.map(k => k.nama), 'Tren', 'Rata-rata sebelumnya'],
+            ...D.rows.map((r, i) => [i + 1, r.s.nama, ...r.cells.map(c => c.v === null ? '' : f(c.v)), rwTrenTeks(r.tren, f), r.rataLalu === null ? '' : f(r.rataLalu)])];
+    }
+    function rwSiap(D) {
+        if (!D.prev.length) { toast('Belum ada kelas sebelumnya', 'info'); return false; }
+        if (!D.rows.length) { toast('Kelas ini belum punya siswa', 'info'); return false; }
+        return true;
+    }
+    async function rwSalin() {
+        const D = rwData(); if (!rwSiap(D)) return;
+        const txt = rwTabel(D, x => String(x).replace('.', ',')).map(r => r.join('\t')).join('\n');
+        try { await navigator.clipboard.writeText(txt); toast('Tersalin. Tempel di Excel.'); return; } catch (e) {}
+        const ta = document.createElement('textarea'); ta.value = txt; document.body.appendChild(ta); ta.select();
+        let ok = false; try { ok = document.execCommand('copy'); } catch (e) {}
+        ta.remove(); ok ? toast('Tersalin. Tempel di Excel.') : toast('Gagal menyalin', 'error');
+    }
+    function rwCsv() {
+        const D = rwData(); if (!rwSiap(D)) return;
+        const q = x => '"' + String(x).replace(/"/g, '""') + '"';
+        const csv = '\ufeff' + rwTabel(D, x => String(x).replace('.', ',')).map(r => r.map(q).join(';')).join('\r\n');
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+        a.download = ('riwayat-nilai-' + (D.mode === 'mapel' ? D.nm : 'rata-rata') + '-' + D.cur.nama).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '.csv';
+        a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+        toast('CSV diunduh');
+    }
+    function rwCetak() {
+        const D = rwData(); if (!rwSiap(D)) return;
+        const t = db.settings, tab = rwTabel(D, fmtN), head = tab[0], rows = tab.slice(1);
+        const info = [['Kelas', esc(D.cur.nama), 'Jumlah Siswa', D.rows.length], ['Isi Tabel', D.mode === 'mapel' ? 'Nilai Akhir <b>' + esc(D.nm) + '</b>' : 'Rata-rata Nilai Akhir semua mapel', 'Kelas Sebelumnya', esc(D.prev.map(k => k.nama).join(', '))]];
+        const tgl = new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
+        document.getElementById('print-sheet').innerHTML = `<div class="ps-kop"><h1>${esc(t.nama)}</h1><h2>RIWAYAT NILAI KELAS SEBELUMNYA</h2>${t.tahun ? `<p>Tahun Ajaran ${esc(t.tahun)}</p>` : ''}</div>
+            <table class="ps-info">${info.map(r => `<tr><td class="l">${r[0]}</td><td>: ${r[1]}</td><td class="l">${r[2]}</td><td>: ${r[3]}</td></tr>`).join('')}</table>
+            <table class="ps-table"><thead><tr>${head.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map((x, i) => `<td class="${i === 1 ? 'nm' : 'c'}">${esc(x)}</td>`).join('')}</tr>`).join('')}</tbody></table>
+            <p class="ps-note">Nilai adalah Nilai Akhir dari menu Nilai Rapor tiap kelas. Tren = selisih nilai kelas ini dengan kelas sebelumnya yang terakhir punya nilai. Tanda "–" berarti siswa tidak ditemukan atau belum ada nilai di kelas tersebut.</p>
+            ${ttdHtml(tgl, t.guru ? 'Guru Kelas' : 'Guru')}`;
+        const lama = document.title; document.title = 'Riwayat Nilai - ' + D.cur.nama;
+        ukuranKertas(head.length > 8 ? 'landscape' : 'portrait', () => { document.title = lama; });
+        setTimeout(() => window.print(), 60);
+    }
+    /* Cetak / PDF rekap rapor satu siswa: semua mapel x semua kelas yang tercatat (mis. kelas 1 s.d. 5) */
+    const rwSemuaDat = () => rwKelasUrut().map(k => ({ k, m: rwKelasData(k) }));
+    function rwSiswaHtml(s, dat, tgl) {
+        const t = db.settings, key = rpBersih(s.nama);
+        const cols = dat.map(x => ({ k: x.k, d: x.m.get(key) })).filter(x => x.d);
+        const mapel = new Map();
+        cols.forEach(c => c.d.mp.forEach((x, m) => { if (!mapel.has(m)) mapel.set(m, x.nama); }));
+        const sel = (v, kkm) => v === null || v === undefined ? '–' : v < kkm ? `<span class="ps-no">${esc(fmtN(v))}</span>` : esc(fmtN(v));
+        const body = [...mapel.entries()].map(([m, nama], i) => `<tr><td class="c">${i + 1}</td><td class="nm">${esc(nama)}</td>${cols.map(c => { const x = c.d.mp.get(m); return `<td class="c">${sel(x ? x.v : null, x ? x.kkm : t.kkm)}</td>`; }).join('')}</tr>`).join('');
+        const rata = `<tr><td class="c"></td><td class="nm"><b>Rata-rata</b></td>${cols.map(c => `<td class="c"><b>${esc(fmtN(c.d.rata))}</b></td>`).join('')}</tr>`;
+        const kl = kelasById(s.kelasId), info = [['Nama Siswa', '<b>' + esc(s.nama) + '</b>', 'Kelas Saat Ini', esc(kl ? kl.nama : '-')], ['NIS / NISN', esc([s.nis, s.nisn].filter(Boolean).join(' / ') || '-'), 'Kelas Tercatat', esc(cols.map(c => c.k.nama).join(', '))]];
+        return `<div class="ps-kop"><h1>${esc(t.nama)}</h1><h2>REKAPITULASI NILAI RAPOR SISWA</h2></div>
+            <table class="ps-info">${info.map(r => `<tr><td class="l">${r[0]}</td><td>: ${r[1]}</td><td class="l">${r[2]}</td><td>: ${r[3]}</td></tr>`).join('')}</table>
+            <table class="ps-table"><thead><tr><th style="width:6%">No</th><th>Mata Pelajaran</th>${cols.map(c => `<th>${esc(c.k.nama)}</th>`).join('')}</tr></thead><tbody>${body}${rata}</tbody></table>
+            <p class="ps-note">Nilai adalah Nilai Akhir rapor tiap kelas. Angka merah = di bawah KKM mata pelajaran. Tanda "–" = belum ada nilai.</p>
+            ${ttdHtml(tgl, t.guru ? 'Guru Kelas' : 'Guru')}`;
+    }
+    function rwCetakSiswaList(list, judul) {
+        const dat = rwSemuaDat(), tgl = new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
+        const ada = list.filter(s => dat.some(x => x.m.has(rpBersih(s.nama))));
+        if (!ada.length) return toast('Belum ada nilai untuk dicetak', 'info');
+        document.getElementById('print-sheet').innerHTML = ada.map(s => rwSiswaHtml(s, dat, tgl)).join('<div style="break-after:page;page-break-after:always"></div>');
+        const lama = document.title; document.title = judul;
+        ukuranKertas(dat.filter(x => ada.some(s => x.m.has(rpBersih(s.nama)))).length > 5 ? 'landscape' : 'portrait', () => { document.title = lama; });
+        setTimeout(() => window.print(), 60);
+    }
+    function rwCetakSiswa(sid) { const s = db.siswa.find(x => x.id === sid); if (s) rwCetakSiswaList([s], 'Rekap Nilai Rapor - ' + s.nama); }
+    function rwCetakSemua() {
+        const D = rwData(); if (!D.rows.length) return toast('Kelas ini belum punya siswa', 'info');
+        rwCetakSiswaList(D.rows.map(r => r.s), 'Rekap Nilai Rapor - ' + D.cur.nama);
+    }
+    /* Detail satu siswa: semua mapel x semua kelas */
+    function rwDetail(sid) {
+        const s = db.siswa.find(x => x.id === sid); if (!s) return;
+        const D = rwData(), key = rpBersih(s.nama), dat = D.cols.map(rwKelasData);
+        const mapel = new Map();
+        dat.forEach(m => { const d = m.get(key); if (d) d.mp.forEach((x, k) => { if (!mapel.has(k)) mapel.set(k, x.nama); }); });
+        const th = t => `<th class="px-2 py-2 text-center whitespace-nowrap">${esc(t)}</th>`;
+        const sel = v => v === null ? '<span class="text-slate-600">–</span>' : fmtN(v);
+        const body = [...mapel.entries()].map(([k, nama]) => `<tr><td class="px-2 py-2 text-left font-semibold text-slate-200">${esc(nama)}</td>${dat.map(m => { const d = m.get(key), x = d && d.mp.get(k); return `<td class="px-2 py-2 text-center ${x && x.v !== null && x.v < x.kkm ? 'text-red-400 font-bold' : 'text-slate-300'}">${sel(x ? x.v : null)}</td>`; }).join('')}</tr>`).join('');
+        const rata = `<tr class="bg-slate-950"><td class="px-2 py-2 text-left font-black text-slate-100">Rata-rata</td>${dat.map(m => { const d = m.get(key); return `<td class="px-2 py-2 text-center font-black text-accent-400">${sel(d ? d.rata : null)}</td>`; }).join('')}</tr>`;
+        Swal.fire({ title: esc(s.nama), width: 680, confirmButtonText: 'Tutup', confirmButtonColor: '#059669', showDenyButton: true, denyButtonText: '<i class="fas fa-print mr-1"></i>Cetak / PDF', denyButtonColor: '#0369a1',
+            html: mapel.size ? `<div class="overflow-x-auto rounded-xl border border-slate-700"><table class="w-full text-xs"><thead class="bg-slate-950 text-slate-400 uppercase text-[10px] tracking-wider"><tr><th class="px-2 py-2 text-left">Mapel</th>${D.cols.map(k => th(k.nama)).join('')}</tr></thead><tbody class="divide-y divide-slate-800">${body}${rata}</tbody></table></div><p class="text-[10px] text-slate-500 mt-2 text-left">Merah = di bawah KKM mapel. "–" = belum ada nilai atau siswa tidak ditemukan di kelas itu.</p>` : '<p class="text-xs text-slate-400">Belum ada nilai untuk siswa ini.</p>' }).then(r => { if (r.isDenied) rwCetakSiswa(sid); });
+    }
+    function renderRiwayat() {
+        const box = document.getElementById('rw-box'); if (!box) return;
+        if (!db.kelas.length) { box.innerHTML = `<div class="grid">${kosong('fa-school', 'Belum ada kelas', 'Tambahkan kelas dan siswa terlebih dahulu.', 'Kelola Kelas', "switchTab('kelas')")}</div>`; return; }
+        const D = rwData(), L = 'block text-[11px] font-semibold text-slate-400';
+        const chip = (on, fn, t, i) => `<button onclick="${fn}" class="flex-1 px-3 py-3 rounded-xl text-xs font-bold border transition ${on ? 'sidebar-active border-transparent' : 'bg-slate-950 border-slate-700 text-slate-300'}"><i class="fas ${i} mr-1.5"></i>${t}</button>`;
+        const ctrl = `<div class="bg-slate-900 p-4 rounded-2xl border border-slate-800 space-y-3 no-print">
+            ${db.kelas.length > 1 ? `<label class="${L}">Kelas saat ini<select class="field mt-1" onchange="rwKelasSet(this.value)">${rwKelasUrut().map(k => `<option value="${k.id}" ${k.id === D.kid ? 'selected' : ''}>${esc(k.nama)}</option>`).join('')}</select></label>` : ''}
+            <div class="flex gap-2">${chip(D.mode === 'rata', "rwModeSet('rata')", 'Rata-rata', 'fa-chart-line')}${chip(D.mode === 'mapel', "rwModeSet('mapel')", 'Per Mapel', 'fa-book')}</div>
+            ${D.mode === 'mapel' && D.opsi.size ? `<label class="${L}">Mata pelajaran<select class="field mt-1" onchange="rwMapelSet(this.value)">${[...D.opsi.entries()].map(([k, n]) => `<option value="${esc(k)}" ${k === D.mKey ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>` : ''}
+            <div class="grid grid-cols-3 gap-2"><button onclick="rwSalin()" class="${BTN2}"><i class="fas fa-copy mr-1"></i>Salin</button><button onclick="rwCsv()" class="${BTN2}"><i class="fas fa-file-csv mr-1"></i>CSV</button><button onclick="rwCetak()" class="${BTN1}"><i class="fas fa-print mr-1"></i>Cetak</button></div>
+            <button onclick="rwCetakSemua()" class="${BTN2} w-full"><i class="fas fa-file-pdf mr-1.5"></i>Cetak / PDF rekap rapor per siswa (1 halaman per siswa)</button></div>`;
+        if (!D.prev.length) { box.innerHTML = ctrl + `<div class="bg-slate-900 p-4 rounded-2xl border border-slate-800"><div class="grid">${kosong('fa-clock-rotate-left', 'Belum ada kelas sebelumnya', 'Tambahkan kelas sebelumnya (mis. Kelas 4, Kelas 3) di menu Kelas & Siswa, lalu isi nilainya di menu Nilai Rapor.', 'Kelola Kelas', "switchTab('kelas')")}</div></div>`; return; }
+        if (!D.rows.length) { box.innerHTML = ctrl + `<div class="bg-slate-900 p-4 rounded-2xl border border-slate-800"><div class="grid">${kosong('fa-users', 'Kelas ini belum punya siswa', 'Tambahkan siswa di menu Kelas & Siswa.', 'Kelola Siswa', "switchTab('kelas')")}</div></div>`; return; }
+        const tanpa = D.rows.filter(r => !r.punya).length;
+        const stat = `<div class="grid grid-cols-2 lg:grid-cols-4 gap-3">${statCard('fa-user-graduate', 'Siswa ' + D.cur.nama, D.rows.length, 'sky')}${statCard('fa-clock-rotate-left', 'Punya riwayat', D.rows.length - tanpa + '/' + D.rows.length, 'amber')}${statCard('fa-gauge-high', 'Rata-rata kelas ini', fmtN(rwRata(D.rows.map(r => r.now))))}${statCard('fa-chart-line', 'Rata-rata sebelumnya', fmtN(rwRata(D.rows.map(r => r.rataLalu))), 'rose')}</div>`;
+        const th = (t, c = 'text-center') => `<th class="px-3 py-3 ${c} whitespace-nowrap">${esc(t)}</th>`;
+        const tbl = `<div class="bg-slate-900 p-4 rounded-2xl border border-slate-800 space-y-3">
+            <h3 class="text-sm font-bold text-slate-100"><i class="fas fa-clock-rotate-left text-accent-400 mr-2"></i>${D.mode === 'mapel' ? 'Nilai ' + esc(D.nm) : 'Rata-rata Nilai Akhir'} · ${esc(D.cur.nama)}</h3>
+            <div class="overflow-x-auto rounded-xl border border-slate-800"><table class="w-full text-xs"><thead class="bg-slate-950 text-slate-400 uppercase text-[10px] tracking-wider"><tr>${th('No', 'text-left')}<th class="px-3 py-3 text-left sticky left-0 bg-slate-950 z-[1]">Nama</th>${D.cols.map((k, i) => th(k.nama + (i === D.cols.length - 1 ? ' (kini)' : ''))).join('')}${th('Tren')}${th('Rata-rata lalu')}</tr></thead>
+            <tbody class="divide-y divide-slate-800">${D.rows.map((r, i) => `<tr class="hover:bg-slate-800/60"><td class="px-3 py-2 text-slate-500 font-bold">${i + 1}</td>
+                <td class="px-3 py-2 sticky left-0 bg-slate-900 z-[1] whitespace-nowrap"><button onclick="rwDetail('${r.s.id}')" class="font-semibold text-slate-100 hover:text-accent-400 text-left">${esc(r.s.nama)}</button></td>
+                ${r.cells.map((c, j) => `<td class="px-3 py-2 text-center ${c.v === null ? 'text-slate-600' : c.v < c.kkm ? 'text-red-400 font-bold' : j === r.cells.length - 1 ? 'text-slate-100 font-black' : 'text-slate-300'}">${fmtN(c.v)}</td>`).join('')}
+                <td class="px-3 py-2 text-center">${rwTrenHtml(r.tren)}</td><td class="px-3 py-2 text-center text-slate-300">${fmtN(r.rataLalu)}</td></tr>`).join('')}</tbody></table></div>
+            <p class="text-[10px] text-slate-500 leading-relaxed">Nilai = Nilai Akhir dari menu Nilai Rapor tiap kelas. Siswa dicocokkan antar kelas lewat nama. Merah = di bawah KKM. Tren = selisih dengan kelas sebelumnya yang terakhir punya nilai. Ketuk nama siswa untuk melihat semua mapel.${tanpa ? ` <span class="text-amber-400">${tanpa} siswa tidak ditemukan di kelas sebelumnya (periksa ejaan namanya).</span>` : ''}</p></div>`;
+        box.innerHTML = ctrl + stat + tbl;
     }
 
     /* ============================================================
