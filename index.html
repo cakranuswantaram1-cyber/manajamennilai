@@ -7,7 +7,7 @@
 
     <!-- PWA -->
     <link rel="manifest" href="manifest.json">
-    <meta name="theme-color" content="#059669">
+    <meta name="theme-color" content="#04140f">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -18,7 +18,7 @@
     <!-- Font & ikon -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Playfair+Display:wght@600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 
     <!-- Tailwind CDN + SweetAlert2 -->
@@ -121,6 +121,33 @@
             .ps-ttd u { font-weight: 700; }
             .ps-foot { margin-top: 16px; font-size: 8pt; color: #888; text-align: center; }
         }
+            /* TEMA MEWAH: hijau zamrud & emas (hanya di layar, cetakan tidak berubah) */
+        @media screen {
+            :root { --g: 212 175 85; }
+            html body { background: radial-gradient(1100px 500px at 85% -10%, #0f4a38 0%, transparent 60%), #04140f; background-attachment: fixed; }
+            html body .bg-gradient-to-br.from-\[\#0f172a\] { background: transparent; }
+            html body #splash-screen { background: radial-gradient(circle at 50% 40%, #0f4a38, #04140f 70%); }
+            html body .bg-slate-900 { background-color: rgba(11, 38, 30, .88); }
+            html body main .rounded-2xl.bg-slate-900 { background: linear-gradient(160deg, rgba(20, 62, 48, .92), rgba(8, 30, 23, .94)); border-color: rgb(var(--g) / .28); box-shadow: 0 18px 40px -20px #000, inset 0 1px 0 rgb(255 255 255 / .06); }
+            html body .bg-slate-950, html body .bg-slate-950\/80, html body .field { background-color: #061a14; }
+            html body .bg-slate-800 { background-color: #14382d; }
+            html body .hover\:bg-slate-700:hover, html body .hover\:bg-slate-800:hover { background-color: #1b4a3b; }
+            html body .border-slate-800, html body .border-slate-700, html body .field { border-color: rgba(167, 210, 190, .16); }
+            html body .field { border-radius: .75rem; }
+            html body .field:focus { border-color: rgb(var(--g)); box-shadow: 0 0 0 3px rgb(var(--g) / .22); }
+            html body aside#sidebar { background: linear-gradient(180deg, #0c2e23, #05170f); border-color: rgb(var(--g) / .3); }
+            html body .sidebar-active { background: linear-gradient(135deg, #f0d48a, #c59a3d); color: #14281c !important; box-shadow: 0 8px 22px -8px rgb(var(--g) / .7); }
+            html body .sidebar-active i { color: #14281c; }
+            html body header { border-bottom: 1px solid rgb(var(--g) / .35); backdrop-filter: blur(12px); }
+            html body #header-title, html body #side-nama, html body main h3, html body #splash-screen h1 { font-family: 'Playfair Display', Georgia, serif; letter-spacing: .01em; }
+            html body #header-title { font-size: 1.1rem; color: #f4dea0; }
+            html body .from-accent-500.to-accent-700 { background: linear-gradient(135deg, #f0d48a, #b68a2e); color: #10271b; }
+            html body nav.fixed.bottom-0 { background: rgba(7, 30, 22, .94); border-color: rgb(var(--g) / .4); }
+            html body nav.fixed.bottom-0 .text-accent-400 { color: #f0d48a; }
+            html body .swal2-popup { background: #0d2f24 !important; border-color: rgb(var(--g) / .35); border-radius: 1.25rem; }
+            ::-webkit-scrollbar-track { background: #061a14; }
+            ::-webkit-scrollbar-thumb { background: #2b5a48; }
+        }
     </style>
 </head>
 <body class="antialiased">
@@ -189,6 +216,7 @@
                         <h2 id="header-title" class="text-sm font-bold text-slate-100">Dashboard</h2>
                     </div>
                     <div class="flex gap-3 items-center">
+                        <select id="top-semester" aria-label="Semester" onchange="gantiSemester(this.value)" class="bg-slate-950 border border-slate-700 rounded-lg text-[11px] font-bold text-slate-100 px-2 py-1.5"><option>Ganjil</option><option>Genap</option></select>
                         <span id="net-badge" class="hidden text-[10px] font-bold px-2 py-1 rounded-full bg-amber-500/15 text-amber-400 border border-amber-500/30"><i class="fas fa-wifi mr-1"></i>Offline</span>
                         <div class="bg-slate-950/80 border border-slate-700 px-3 py-1.5 rounded-lg flex items-center gap-2 shadow-inner">
                             <div class="w-1.5 h-1.5 rounded-full bg-accent-500"></div>
@@ -335,6 +363,15 @@
                             <label class="block text-[11px] font-semibold text-slate-400">Nama guru (tampil di cetakan)
                                 <input id="set-guru" class="field mt-1" onchange="simpanPengaturan()">
                             </label>
+                            <label class="block text-[11px] font-semibold text-slate-400">Nama kepala sekolah
+                                <input id="set-kepsek" class="field mt-1" onchange="simpanPengaturan()">
+                            </label>
+                            <label class="block text-[11px] font-semibold text-slate-400">NIP kepala sekolah
+                                <input id="set-kepsek-nip" class="field mt-1" inputmode="numeric" onchange="simpanPengaturan()">
+                            </label>
+                            <label class="block text-[11px] font-semibold text-slate-400">Semester
+                                <select id="set-semester" class="field mt-1" onchange="simpanPengaturan()"><option>Ganjil</option><option>Genap</option></select>
+                            </label>
                             <div class="grid grid-cols-2 gap-3">
                                 <label class="block text-[11px] font-semibold text-slate-400">Tahun ajaran
                                     <input id="set-tahun" class="field mt-1" placeholder="2026/2027" onchange="simpanPengaturan()">
@@ -428,6 +465,67 @@
     /* ============================================================
        NAVIGASI
        ============================================================ */
+    /* DATA PER TAHUN AJARAN & SEMESTER
+       Ujian dan nilai dipisah per tahun + semester; kelas, siswa, guru mapel dipisah per tahun. */
+    const KUNCI_SEM = ['ujian', 'nilai', 'rapor', 'rdm', 'rdmTplSas'];
+    const KUNCI_TH = ['kelas', 'siswa', 'gmapel'];
+    const ambil = keys => { const o = {}; keys.forEach(k => { if (db[k] !== undefined) o[k] = db[k]; }); return o; };
+    const salin = o => JSON.parse(JSON.stringify(o));
+    function pindahPeriode(th, sem) {
+        const th0 = db.settings.tahun || '', sem0 = db.settings.semester || 'Ganjil';
+        if (th === th0 && sem === sem0) return;
+        const arsip = db.arsip || (db.arsip = {}), arsipTh = db.arsipTahun || (db.arsipTahun = {});
+        /* arsip versi sebelumnya hanya berlabel semester */
+        ['Ganjil', 'Genap'].forEach(x => { if (arsip[x]) { arsip[th0 + '|' + x] = arsip[x]; delete arsip[x]; } });
+        arsip[th0 + '|' + sem0] = salin({ ...ambil(KUNCI_SEM), ujianAktif: db.settings.ujianAktif });
+        const raporLama = db.rapor || {};
+        if (th !== th0) {
+            arsipTh[th0] = salin(ambil(KUNCI_TH));
+            /* tahun baru: kelas & siswa disalin, lalu bisa diubah tanpa mengganggu tahun lama */
+            if (arsipTh[th]) { KUNCI_TH.forEach(k => { db[k] = arsipTh[th][k] || []; }); delete arsipTh[th]; }
+        }
+        let d = arsip[th + '|' + sem];
+        if (!d) {
+            const rapor = {};
+            Object.entries(raporLama).forEach(([kid, R]) => {
+                const mapel = R.mapel.map(m => ({ ...m, sas: '' }));
+                rapor[kid] = { mapel, n: {}, aktif: mapel[0] ? mapel[0].id : null };
+            });
+            d = { rapor };
+        }
+        delete arsip[th + '|' + sem];
+        KUNCI_SEM.forEach(k => { if (d[k] !== undefined) db[k] = d[k]; else delete db[k]; });
+        db.ujian = (db.ujian || []).filter(u => db.kelas.some(k => k.id === u.kelasId));
+        db.nilai = db.nilai || {}; db.rapor = db.rapor || {};
+        db.settings.ujianAktif = d.ujianAktif || null;
+        db.settings.tahun = th; db.settings.semester = sem;
+    }
+    /* membetulkan tulisan tahun ajaran tanpa memisahkan data */
+    function ubahNamaTahun(th) {
+        const th0 = db.settings.tahun || '', arsip = db.arsip || {};
+        Object.keys(arsip).filter(k => k.startsWith(th0 + '|')).forEach(k => { arsip[th + k.slice(th0.length)] = arsip[k]; delete arsip[k]; });
+        db.settings.tahun = th;
+    }
+    const adaPeriode = th => !!(db.arsipTahun || {})[th];
+    async function gantiPeriode(th, sem) {
+        const th0 = db.settings.tahun || '';
+        if (th !== th0) {
+            if (!th) th = th0;
+            else if (!th0) ubahNamaTahun(th);
+            else if (!adaPeriode(th)) {
+                const r = await Swal.fire({ title: 'Tahun ajaran ' + th, text: 'Buat data tahun ajaran baru, atau hanya membetulkan tulisan ' + th0 + '?', icon: 'question',
+                    showDenyButton: true, showCancelButton: true, confirmButtonText: 'Tahun ajaran baru', denyButtonText: 'Betulkan tulisan', cancelButtonText: 'Batal', confirmButtonColor: '#059669' });
+                if (r.isDenied) ubahNamaTahun(th);
+                else if (!r.isConfirmed) th = th0;
+            }
+        }
+        pindahPeriode(th, sem);
+        saveDB();
+        [['set-tahun', db.settings.tahun], ['set-semester', db.settings.semester], ['top-semester', db.settings.semester]].forEach(([id, v]) => { const el = document.getElementById(id); if (el) el.value = v || (id === 'set-tahun' ? '' : 'Ganjil'); });
+        switchTab(curTab);
+        toast('Data Semester ' + (db.settings.semester || 'Ganjil') + ' ' + (db.settings.tahun || ''));
+    }
+    function gantiSemester(sem) { return gantiPeriode(db.settings.tahun || '', sem); }
     function toggleSidebar() {
         document.getElementById('sidebar').classList.toggle('open');
         document.getElementById('sidebar-overlay').classList.toggle('hidden');
@@ -774,7 +872,7 @@
             <div class="flex-1 h-5 bg-slate-950 rounded-lg overflow-hidden"><div class="h-full bg-gradient-to-r from-accent-600 to-accent-400 rounded-lg" style="width:${cnt[i] / mx * 100}%"></div></div>
             <span class="w-6 text-right font-bold text-slate-200">${cnt[i]}</span></div>`).join('') : '<p class="text-xs text-slate-500 text-center py-3">Belum ada nilai yang diisi.</p>';
         document.getElementById('rk-print-head').innerHTML = `<h2 style="font-size:16px;font-weight:800">Rekap Nilai — ${esc(u.nama)}</h2>
-            <p style="font-size:12px">${esc(db.settings.nama)}${db.settings.tahun ? ' · TA ' + esc(db.settings.tahun) : ''} · Kelas ${esc(kl ? kl.nama : '?')} · ${esc(u.tanggal ? fmtTgl(u.tanggal) : '')} · KKM ${u.kkm}${db.settings.guru ? ' · Guru: ' + esc(db.settings.guru) : ''}</p>`;
+            <p style="font-size:12px">${esc(db.settings.nama)}${db.settings.tahun ? ' · TA ' + esc(db.settings.tahun) : ''} · Semester ${esc(db.settings.semester || 'Ganjil')} · Kelas ${esc(kl ? kl.nama : '?')} · ${esc(u.tanggal ? fmtTgl(u.tanggal) : '')} · KKM ${u.kkm}${db.settings.guru ? ' · Guru: ' + esc(db.settings.guru) : ''}</p>`;
         const urut = st.rows.filter(r => r.v !== null).sort((a, b) => b.v - a.v);
         const sisa = st.rows.filter(r => r.v === null);
         let rank = 0, prev = null;
@@ -936,7 +1034,7 @@
     function cetakSiswa(sid, jenis = 'semua') {
         const M = modelSiswa(sid, jenis); if (!M) return;
         const sel = c => `<td class="${c.nm ? 'nm' : 'c'}">${c.k === 'r' ? `<span class="ps-no">${esc(c.t)}</span>` : c.k === 'ok' ? `<span class="ps-ok">${esc(c.t)}</span>` : c.k === 'b' ? `<b>${esc(c.t)}</b>` : esc(c.t)}</td>`;
-        document.getElementById('print-sheet').innerHTML = `<div class="ps-kop"><h1>${esc(M.kop)}</h1><h2>${esc(M.judul)}</h2>${M.tahun ? `<p>Tahun Ajaran ${esc(M.tahun)}</p>` : ''}</div>
+        document.getElementById('print-sheet').innerHTML = `<div class="ps-kop"><h1>${esc(M.kop)}</h1><h2>${esc(M.judul)}</h2><p>${esc(teksPeriode(M.tahun))}</p></div>
             <table class="ps-info">${M.info.map(r => `<tr><td class="l">${esc(r[0])}</td><td>: ${r[0] === 'Nama Siswa' ? '<b>' + esc(r[1]) + '</b>' : esc(r[1])}</td><td class="l">${esc(r[2])}</td><td>: ${esc(r[3])}</td></tr>`).join('')}</table>
             ${M.tabel.map(T => `${T.title ? `<p style="font-weight:800;font-size:10.5pt;margin:10px 0 4px;color:#064e3b">${esc(T.title)}</p>` : ''}<table class="ps-table"><thead><tr>${T.heads.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${T.rows.map(r => `<tr>${r.map(sel).join('')}</tr>`).join('')}</tbody></table>`).join('')}
             <div class="ps-sum">${M.ringkas.map(x => `<div><b>${esc(x[0])}</b><span>${esc(x[1])}</span></div>`).join('')}</div>
@@ -982,7 +1080,7 @@
             /* kop */
             text(String(M.kop).toUpperCase(), W / 2, y + 12, 800, fit(String(M.kop).toUpperCase(), CW, 800, 20), '#064e3b', 'center'); y += 26;
             text(M.judul, W / 2, y + 9, 700, 16, '#111', 'center'); y += 20;
-            if (M.tahun) { text('Tahun Ajaran ' + M.tahun, W / 2, y + 8, 400, 12.5, '#444', 'center'); y += 18; }
+            text(teksPeriode(M.tahun), W / 2, y + 8, 400, 12.5, '#444', 'center'); y += 18;
             y += 6; line(MX, y, W - MX, y, '#065f46', 1.4); line(MX, y + 3.4, W - MX, y + 3.4, '#065f46', 1.4); y += 16;
             /* info */
             M.info.forEach((r, i) => {
@@ -1152,7 +1250,7 @@
         const tgl = new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
         const ket = r => r.akhir === null ? '–' : r.akhir >= kkm ? (r.awal !== null && r.awal < kkm ? 'Tuntas (perbaikan)' : 'Tuntas') : '<span class="ps-no">Remedi</span>';
         const nl = v => v === null ? '–' : esc(fmtN(v));
-        document.getElementById('print-sheet').innerHTML = `<div class="ps-kop"><h1>${esc(t.nama)}</h1><h2>DAFTAR PERBAIKAN NILAI ${esc(PB_J[jk][0].toUpperCase())}</h2>${t.tahun ? `<p>Tahun Ajaran ${esc(t.tahun)}</p>` : ''}</div>
+        document.getElementById('print-sheet').innerHTML = `<div class="ps-kop"><h1>${esc(t.nama)}</h1><h2>DAFTAR PERBAIKAN NILAI ${esc(PB_J[jk][0].toUpperCase())}</h2><p>${esc(teksPeriode(t.tahun))}</p></div>
             <table class="ps-info"><tr><td class="l">Mata Pelajaran</td><td>: <b>${esc(m.nama)}</b></td><td class="l">Kelas</td><td>: ${esc(kl ? kl.nama : '-')}</td></tr><tr><td class="l">KKM</td><td>: ${fmtN(kkm)}</td><td class="l">Jumlah Siswa</td><td>: ${rows.length}</td></tr></table>
             <table class="ps-table"><thead><tr><th>Peringkat</th><th>Nama Siswa</th><th>Nilai Awal</th><th>Perbaikan</th><th>Nilai Akhir</th><th>Keterangan</th></tr></thead><tbody>${rows.map(r => `<tr><td class="c">${r.rank ?? '–'}</td><td class="nm">${esc(r.s.nama)}</td><td class="c">${r.awal !== null && r.awal < kkm ? `<span class="ps-no">${nl(r.awal)}</span>` : nl(r.awal)}</td><td class="c">${r.pb !== undefined && String(r.pb).trim() !== '' ? esc(String(r.pb)) : '–'}</td><td class="c"><b>${nl(r.akhir)}</b></td><td class="c">${ket(r)}</td></tr>`).join('')}</tbody></table>
             <div class="ps-sum"><div><b>${bawah}</b><span>Di bawah KKM</span></div><div><b>${naik}</b><span>Tuntas setelah perbaikan</span></div><div><b>${bawah - naik}</b><span>Masih remedi</span></div></div>
@@ -1176,7 +1274,7 @@
             ${D.rows.map((r, k) => `<tr><td class="c">${k + 1}</td><td class="nm">${esc(r.s.nama)}</td>${r.vals.map((v, x) => cel(v, D.kk[x])).join('')}<td class="c"><b>${esc(fmtN(r.rata))}</b></td><td class="c">${r.rank ?? '–'}</td></tr>`).join('')}
             ${foot('Rata-rata kelas', c => fmtN(c.rata))}${foot('Tertinggi', c => fmtN(c.max))}${foot('Terendah', c => fmtN(c.min))}${foot('Di bawah KKM', c => c.n ? c.bawah : '–')}</tbody></table></div>`;
         };
-        document.getElementById('print-sheet').innerHTML = `<div class="ps-kop"><h1>${esc(t.nama)}</h1><h2>REKAPITULASI NILAI ${banyak ? 'SEMUA JENIS' : esc(D0.j[1].toUpperCase())}</h2>${t.tahun ? `<p>Tahun Ajaran ${esc(t.tahun)}</p>` : ''}</div>
+        document.getElementById('print-sheet').innerHTML = `<div class="ps-kop"><h1>${esc(t.nama)}</h1><h2>REKAPITULASI NILAI ${banyak ? 'SEMUA JENIS' : esc(D0.j[1].toUpperCase())}</h2><p>${esc(teksPeriode(t.tahun))}</p></div>
             <table class="ps-info"><tr><td class="l">Kelas</td><td>: ${esc(D0.kl ? D0.kl.nama : '-')}</td><td class="l">Jumlah Siswa</td><td>: ${D0.rows.length}</td></tr></table>
             ${Ds.map(tabel).join('')}
             <p class="ps-note">Nilai berwarna merah berada di bawah KKM mata pelajaran masing-masing. Peringkat hanya untuk siswa yang nilai semua mata pelajarannya sudah lengkap.</p>
@@ -1295,7 +1393,7 @@
         const pct = st.n ? Math.round(st.tuntas / st.n * 100) : 0;
         const tgl = new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
         const info = (a, b, c, d) => `<tr><td class="l">${a}</td><td>: ${b}</td><td class="l">${c}</td><td>: ${d}</td></tr>`;
-        return `<div class="ps-kop"><h1>${esc(t.nama)}</h1><h2>REKAPITULASI NILAI UJIAN</h2>${t.tahun ? `<p>Tahun Ajaran ${esc(t.tahun)}</p>` : ''}</div>
+        return `<div class="ps-kop"><h1>${esc(t.nama)}</h1><h2>REKAPITULASI NILAI UJIAN</h2><p>${esc(teksPeriode(t.tahun))}</p></div>
             <table class="ps-info">${info('Ujian / Mapel', '<b>' + esc(u.nama) + '</b>', 'Kelas', esc(kl ? kl.nama : '-'))}
             ${info('Tanggal Ujian', u.tanggal ? esc(fmtTgl(u.tanggal)) : '-', 'KKM', u.kkm)}
             ${info('Jumlah Soal', u.nPG + ' PG, ' + u.nEsai + ' Esai', 'Jumlah Siswa', st.total)}</table>
@@ -1589,7 +1687,7 @@
             note = `Sumatif = rata-rata TP/LM (bila TP/LM belum diatur: rata-rata Harian dan STS). Nilai Akhir = Sumatif dan SAS sesuai bobot di menu Sumatif (Format RDM), dibulatkan. Predikat: A ≥ 90, B ≥ 80, C ≥ 70, D < 70.`;
         }
         const tgl = new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
-        document.getElementById('print-sheet').innerHTML = `<div class="ps-kop"><h1>${esc(t.nama)}</h1><h2>${esc(judul)}</h2>${t.tahun ? `<p>Tahun Ajaran ${esc(t.tahun)}</p>` : ''}</div>
+        document.getElementById('print-sheet').innerHTML = `<div class="ps-kop"><h1>${esc(t.nama)}</h1><h2>${esc(judul)}</h2><p>${esc(teksPeriode(t.tahun))}</p></div>
             <table class="ps-info">${info.map(r => `<tr><td class="l">${r[0]}</td><td>: ${r[1]}</td>${r[2] ? `<td class="l">${r[2]}</td><td>: ${r[3]}</td>` : ''}</tr>`).join('')}</table>
             <table class="ps-table"><thead><tr>${head.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map((x, i) => `<td class="${i === 1 ? 'nm' : 'c'}">${esc(x)}</td>`).join('')}</tr>`).join('')}</tbody></table>
             <div class="ps-sum">${stat.map(x => `<div><b>${esc(x[1])}</b><span>${esc(x[0])}</span></div>`).join('')}</div>
@@ -1799,7 +1897,7 @@
         const rows = siswaDi(kid).map(s => ({ s, v: nkVal(R, m, s, kind) })), st = nkStat(rows, m), uhK = kind === 'harian' ? uhDaftar(m) : [];
         const judul = 'DAFTAR ' + C.judul.toUpperCase() + ' ' + m.nama.toUpperCase();
         const tgl = new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
-        document.getElementById('print-sheet').innerHTML = `<div class="ps-kop"><h1>${esc(t.nama)}</h1><h2>${esc(judul)}</h2>${t.tahun ? `<p>Tahun Ajaran ${esc(t.tahun)}</p>` : ''}</div>
+        document.getElementById('print-sheet').innerHTML = `<div class="ps-kop"><h1>${esc(t.nama)}</h1><h2>${esc(judul)}</h2><p>${esc(teksPeriode(t.tahun))}</p></div>
             <table class="ps-info"><tr><td class="l">Mata Pelajaran</td><td>: <b>${esc(m.nama)}</b></td><td class="l">Kelas</td><td>: ${esc(kl ? kl.nama : '-')}</td></tr><tr><td class="l">KKM</td><td>: ${fmtN(kkm)}</td><td class="l">Jumlah Siswa</td><td>: ${rows.length}</td></tr></table>
             <table class="ps-table"><thead><tr><th>No</th><th>Nama Siswa</th>${uhK.map(u => `<th>${esc(u.nama)}</th>`).join('')}<th>${esc(uhK.length ? 'Rata-rata' : C.label)}</th><th>Keterangan</th></tr></thead><tbody>${rows.map((r, i) => `<tr><td class="c">${i + 1}</td><td class="nm">${esc(r.s.nama)}</td>${uhK.map(u => `<td class="c">${esc(fmtN(uhNilai((R.n[m.id] || {})[r.s.id], u.id)))}</td>`).join('')}<td class="c">${esc(fmtN(r.v))}</td><td class="c">${r.v === null ? '–' : r.v < kkm ? 'Belum tuntas' : 'Tuntas'}</td></tr>`).join('')}</tbody></table>
             <div class="ps-sum">${[['Rata-rata', st.rata], ['Tertinggi', st.max], ['Terendah', st.min]].map(x => `<div><b>${esc(fmtN(x[1]))}</b><span>${esc(x[0])}</span></div>`).join('')}<div><b>${st.n ? st.bawah : '–'}</b><span>Di bawah KKM</span></div></div>
@@ -2486,6 +2584,7 @@
     /* ============================================================
        TANDA TANGAN (gambar ttd / QR ttd digital untuk cetakan)
        ============================================================ */
+    const teksPeriode = th => 'Semester ' + (db.settings.semester || 'Ganjil') + (th ? ' Tahun Ajaran ' + th : '');
     function ttdCfg() {
         const t = db.settings.ttd || {};
         const mk = o => { const r = Object.assign({ nama: '', nip: '', jabatan: '', img: '', tinggi: 70, tanpaNama: false }, o); r.tinggi = Math.min(240, Math.max(30, Number(r.tinggi) || 70)); return r; };
@@ -2601,14 +2700,17 @@
        ============================================================ */
     function renderPengaturan() {
         const t = db.settings, set = (id, v) => { document.getElementById(id).value = v ?? ''; };
-        set('set-nama', t.nama); set('set-guru', t.guru); set('set-tahun', t.tahun); set('set-kkm', t.kkm);
+        set('set-nama', t.nama); set('set-guru', t.guru); set('set-tahun', t.tahun); set('set-kepsek', ttdCfg().kepsek.nama); set('set-kepsek-nip', ttdCfg().kepsek.nip); set('set-semester', t.semester || 'Ganjil'); set('set-kkm', t.kkm);
         document.getElementById('app-ver').textContent = APP.version;
         document.getElementById('last-backup').textContent = t.lastBackup ? fmtTgl(t.lastBackup) : 'belum pernah';
     }
     function simpanPengaturan() {
         const g = id => document.getElementById(id).value.trim();
         db.settings.nama = g('set-nama') || DEFAULT_DB.settings.nama;
-        db.settings.guru = g('set-guru'); db.settings.tahun = g('set-tahun');
+        db.settings.guru = g('set-guru'); 
+        const th = g('set-tahun'), sem = g('set-semester');
+        if (th !== (db.settings.tahun || '') || sem !== (db.settings.semester || 'Ganjil')) gantiPeriode(th, sem);
+        Object.assign(ttdSet('kepsek'), { nama: g('set-kepsek').trim(), nip: g('set-kepsek-nip').trim() });
         const k = num(g('set-kkm')); db.settings.kkm = k === null ? 75 : k;
         saveDB(); document.getElementById('side-nama').textContent = db.settings.nama; toast('Pengaturan disimpan');
     }
@@ -2803,7 +2905,7 @@
         const kls = t.gmFilter ? (kelasById(t.gmFilter) || {}).nama : gmKelasAda(g).map(k => kelasById(k).nama).join(', ');
         const stat = [['Siswa', rows.length], ['Rata-rata', v.length ? fmtN(Math.round(v.reduce((a, r) => a + r.akhir, 0) / v.length * 100) / 100) : '–'], ['Tuntas', v.filter(r => r.akhir >= r.kkm).length], ['Remedi', v.filter(r => r.akhir < r.kkm).length]];
         const tgl = new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
-        document.getElementById('print-sheet').innerHTML = `<div class="ps-kop"><h1>${esc(t.nama)}</h1><h2>REKAP NILAI ${esc(g.nama.toUpperCase())} SEMUA KELAS</h2>${t.tahun ? `<p>Tahun Ajaran ${esc(t.tahun)}</p>` : ''}</div>
+        document.getElementById('print-sheet').innerHTML = `<div class="ps-kop"><h1>${esc(t.nama)}</h1><h2>REKAP NILAI ${esc(g.nama.toUpperCase())} SEMUA KELAS</h2><p>${esc(teksPeriode(t.tahun))}</p></div>
             <table class="ps-info"><tr><td class="l">Mata Pelajaran</td><td>: <b>${esc(g.nama)}</b></td></tr><tr><td class="l">Kelas</td><td>: ${esc(kls)}${t.gmBawah ? ' (hanya di bawah KKM)' : ''}</td></tr></table>
             <table class="ps-table"><thead><tr>${head.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${body.map(r => `<tr>${r.map((x, i) => `<td class="${i === 2 ? 'nm' : 'c'}">${esc(x)}</td>`).join('')}</tr>`).join('')}</tbody></table>
             <div class="ps-sum">${stat.map(x => `<div><b>${esc(x[1])}</b><span>${esc(x[0])}</span></div>`).join('')}</div>
@@ -2970,7 +3072,7 @@
         const t = db.settings, tab = rwTabel(D, fmtN), head = tab[0], rows = tab.slice(1);
         const info = [['Kelas', esc(D.cur.nama), 'Jumlah Siswa', D.rows.length], ['Isi Tabel', D.mode === 'mapel' ? 'Nilai Akhir <b>' + esc(D.nm) + '</b>' : 'Rata-rata Nilai Akhir semua mapel', 'Kelas Sebelumnya', esc(D.prev.map(k => k.nama).join(', '))]];
         const tgl = new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
-        document.getElementById('print-sheet').innerHTML = `<div class="ps-kop"><h1>${esc(t.nama)}</h1><h2>RIWAYAT NILAI KELAS SEBELUMNYA</h2>${t.tahun ? `<p>Tahun Ajaran ${esc(t.tahun)}</p>` : ''}</div>
+        document.getElementById('print-sheet').innerHTML = `<div class="ps-kop"><h1>${esc(t.nama)}</h1><h2>RIWAYAT NILAI KELAS SEBELUMNYA</h2><p>${esc(teksPeriode(t.tahun))}</p></div>
             <table class="ps-info">${info.map(r => `<tr><td class="l">${r[0]}</td><td>: ${r[1]}</td><td class="l">${r[2]}</td><td>: ${r[3]}</td></tr>`).join('')}</table>
             <table class="ps-table"><thead><tr>${head.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map((x, i) => `<td class="${i === 1 ? 'nm' : 'c'}">${esc(x)}</td>`).join('')}</tr>`).join('')}</tbody></table>
             <p class="ps-note">Nilai adalah Nilai Akhir dari menu Nilai Rapor tiap kelas. Tren = selisih nilai kelas ini dengan kelas sebelumnya yang terakhir punya nilai. Tanda "–" berarti siswa tidak ditemukan atau belum ada nilai di kelas tersebut.</p>
@@ -3347,6 +3449,7 @@
         document.getElementById('side-nama').textContent = db.settings.nama;
         let tab = 'dashboard';
         try { tab = localStorage.getItem(APP.slug + '_tab') || 'dashboard'; } catch (e) {}
+        document.getElementById('top-semester').value = db.settings.semester || 'Ganjil';
         rpAutoTaut(true);
         switchTab(tab);
         if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
