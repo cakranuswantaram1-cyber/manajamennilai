@@ -165,6 +165,7 @@
                     <button onclick="switchTab('rekap')" id="btn-rekap" class="nav-link w-full flex items-center gap-3 px-3 py-2.5 rounded-xl font-semibold text-slate-400 hover:bg-slate-800 hover:text-accent-400 transition"><i class="fas fa-ranking-star w-5 text-center"></i><span>Rekap &amp; Analisis</span></button>
                     <button onclick="switchTab('rapor')" id="btn-rapor" class="nav-link w-full flex items-center gap-3 px-3 py-2.5 rounded-xl font-semibold text-slate-400 hover:bg-slate-800 hover:text-accent-400 transition"><i class="fas fa-file-signature w-5 text-center"></i><span>Nilai Rapor</span></button>
                     <button onclick="switchTab('riwayat')" id="btn-riwayat" class="nav-link w-full flex items-center gap-3 px-3 py-2.5 rounded-xl font-semibold text-slate-400 hover:bg-slate-800 hover:text-accent-400 transition"><i class="fas fa-clock-rotate-left w-5 text-center"></i><span>Riwayat Nilai</span></button>
+                    <button onclick="switchTab('rekaprdm')" id="btn-rekaprdm" class="nav-link w-full flex items-center gap-3 px-3 py-2.5 rounded-xl font-semibold text-slate-400 hover:bg-slate-800 hover:text-accent-400 transition"><i class="fas fa-table-list w-5 text-center"></i><span>Rekap RDM</span></button>
                     <div class="my-2 border-t border-slate-800"></div>
                     <div class="px-3 py-1 text-[10px] uppercase font-black text-slate-600 tracking-wider">Guru Mapel</div>
                     <button onclick="switchTab('gmapel')" id="btn-gmapel" class="nav-link w-full flex items-center gap-3 px-3 py-2.5 rounded-xl font-semibold text-slate-400 hover:bg-slate-800 hover:text-accent-400 transition"><i class="fas fa-layer-group w-5 text-center"></i><span>Mapel Banyak Kelas</span></button>
@@ -363,6 +364,7 @@
 
 <section id="tab-gmapel-view" class="tab-content hidden space-y-4"><div id="gm-box" class="space-y-4"></div></section>
 <section id="tab-riwayat-view" class="tab-content hidden space-y-4"><div id="rw-box" class="space-y-4"></div></section>
+<section id="tab-rekaprdm-view" class="tab-content hidden space-y-4"><div id="rr-box" class="space-y-4"></div></section>
 <!-- TAB:END -->
                 </main>
             </div>
@@ -389,7 +391,7 @@
     // Tambah koleksi data baru di sini. Kunci yang belum ada otomatis terisi saat memuat data lama.
     const DEFAULT_DB = { kelas: [], siswa: [], ujian: [], nilai: {}, rapor: {}, gmapel: [], settings: { nama: 'Nilai Ujian Pro', guru: '', tahun: '', kkm: 75, lastBackup: null, kelasAktif: null, ujianAktif: null } };
     // Daftar tab: id -> judul header. Setiap tab butuh tombol (btn-<id>) dan section (tab-<id>-view).
-    const TABS = { dashboard: 'Dashboard', input: 'Input Nilai', rekap: 'Rekap & Analisis', nharian: 'Nilai Ulangan Harian', nsts: 'Nilai STS', nsas: 'Nilai SAS', rdm: 'Sumatif (Format RDM)', perbaikan: 'Perbaikan Nilai', rapor: 'Nilai Rapor', gmapel: 'Guru Mapel (Banyak Kelas)', kelas: 'Kelas & Siswa', ujian: 'Daftar Ujian', ttd: 'Tanda Tangan', pengaturan: 'Pengaturan', riwayat: 'Riwayat Nilai Kelas Sebelumnya' };
+    const TABS = { dashboard: 'Dashboard', input: 'Input Nilai', rekap: 'Rekap & Analisis', nharian: 'Nilai Ulangan Harian', nsts: 'Nilai STS', nsas: 'Nilai SAS', rdm: 'Sumatif (Format RDM)', perbaikan: 'Perbaikan Nilai', rapor: 'Nilai Rapor', gmapel: 'Guru Mapel (Banyak Kelas)', kelas: 'Kelas & Siswa', ujian: 'Daftar Ujian', ttd: 'Tanda Tangan', pengaturan: 'Pengaturan', riwayat: 'Riwayat Nilai Kelas Sebelumnya', rekaprdm: 'Rekap Hasil Belajar (Format RDM)' };
 
     let db = loadDB();
     (function rapikanJenis() { let ubah = false; db.ujian.forEach(u => { const j = jenisUjian(u); if (u.jenis !== j && String(u.jenis || '').toLowerCase() !== 'auto') { u.jenis = j; ubah = true; } }); if (ubah) saveDB(); })();
@@ -459,6 +461,7 @@
         if (id === 'ttd') renderTtd();
         if (id === 'pengaturan') renderPengaturan();
         if (id === 'riwayat') renderRiwayat();
+        if (id === 'rekaprdm') renderRekapRdm();
         document.querySelector('main').scrollTo({ top: 0 });
     }
 
@@ -3045,6 +3048,163 @@
                 <td class="px-3 py-2 text-center">${rwTrenHtml(r.tren)}</td><td class="px-3 py-2 text-center text-slate-300">${fmtN(r.rataLalu)}</td></tr>`).join('')}</tbody></table></div>
             <p class="text-[10px] text-slate-500 leading-relaxed">Nilai = Nilai Akhir dari menu Nilai Rapor tiap kelas. Siswa dicocokkan antar kelas lewat nama. Merah = di bawah KKM. Tren = selisih dengan kelas sebelumnya yang terakhir punya nilai. Ketuk nama siswa untuk melihat semua mapel.${tanpa ? ` <span class="text-amber-400">${tanpa} siswa tidak ditemukan di kelas sebelumnya (periksa ejaan namanya).</span>` : ''}</p></div>`;
         box.innerHTML = ctrl + stat + tbl;
+    }
+
+    /* ============================================================
+       REKAP RDM (Rekap Hasil Belajar per siswa, format RDM)
+       Isian: mapel x kelas I-VI x Ganjil/Genap. Disimpan di db.rekapRdm (per siswa, terpisah dari data kelas).
+       Rata-rata mapel = jumlah nilai / jumlah semester yang terisi (mapel kosong di semester terisi dihitung 0),
+       Jumlah = total rata-rata mapel. Cara hitung ini sama dengan rekap RDM.
+       ============================================================ */
+    const RR_KELAS = ['I', 'II', 'III', 'IV', 'V', 'VI'];
+    const RR_KEYS = RR_KELAS.flatMap((_, i) => [(i + 1) + 'G', (i + 1) + 'N']);
+    const RR_MAPEL_DEF = [{ n: 'Pendidikan Agama Islam', h: 1 }, { n: 'A. Al Qur`an Hadis' }, { n: 'B. Akidah Akhlak' }, { n: 'C. Fikih' }, { n: 'D. Sejarah Kebudayaan Islam' },
+        { n: 'Bahasa Arab' }, { n: 'Pendidikan Pancasila' }, { n: 'Bahasa Indonesia' }, { n: 'Matematika' }, { n: 'Ilmu Pengetahuan Alam dan Sosial' },
+        { n: 'Pendidikan Jasmani, Olahraga dan Kesehatan' }, { n: 'Seni Budaya dan Prakarya' }, { n: 'Bahasa Inggris' }, { n: 'Muatan Lokal', h: 1 }, { n: 'A. Bahasa Cirebon' }];
+    let rrId = null;
+    const rrList = () => db.rekapRdm || (db.rekapRdm = []);
+    const rrMapel = () => Array.isArray(db.settings.rdmMapel) && db.settings.rdmMapel.length ? db.settings.rdmMapel : RR_MAPEL_DEF;
+    const rrSub = n => /^[A-Z]\.\s/.test(n);
+    const rrNilai = (e, r, k) => num(((e.v || {})[r.n] || {})[k]);
+    function rrHitung(e) {
+        const rows = rrMapel().filter(r => !r.h);
+        const act = RR_KEYS.filter(k => rows.some(r => rrNilai(e, r, k) !== null));
+        const rata = {}; let jml = 0;
+        rows.forEach(r => {
+            if (act.length && RR_KEYS.some(k => rrNilai(e, r, k) !== null)) { rata[r.n] = Math.round(RR_KEYS.reduce((a, k) => a + (rrNilai(e, r, k) ?? 0), 0) / act.length); jml += rata[r.n]; }
+            else rata[r.n] = null;
+        });
+        return { act, rata, jml: act.length ? jml : null };
+    }
+    const rrTerisi = e => rrMapel().reduce((a, r) => a + (r.h ? 0 : RR_KEYS.filter(k => rrNilai(e, r, k) !== null).length), 0);
+    function rrUpd(e) {
+        const H = rrHitung(e);
+        rrMapel().forEach((r, i) => { const el = document.getElementById('rr-r-' + i); if (el) el.textContent = fmtN(H.rata[r.n] ?? null); });
+        const j = document.getElementById('rr-j'); if (j) j.textContent = fmtN(H.jml);
+    }
+    function rrSet(id, i, k, el) {
+        const e = rrList().find(x => x.id === id), r = rrMapel()[i]; if (!e || !r) return;
+        const raw = el.value.trim().replace(',', '.'), x = num(raw);
+        if (raw !== '' && (x === null || x < 0 || x > 100)) { el.classList.add('bad'); toast('Nilai harus antara 0 dan 100', 'error'); return; }
+        el.classList.remove('bad');
+        e.v = e.v || {}; e.v[r.n] = e.v[r.n] || {};
+        if (raw === '') delete e.v[r.n][k]; else e.v[r.n][k] = x;
+        saveDB(); rrUpd(e);
+    }
+    function rrEnter(ev, el) {
+        if (ev.key !== 'Enter') return;
+        ev.preventDefault();
+        const all = [...document.querySelectorAll('#rr-grid input[data-c="' + el.dataset.c + '"]')], nx = all[all.indexOf(el) + 1];
+        if (nx) { nx.focus(); nx.select(); } else el.blur();
+    }
+    function rrBuka(id) { rrId = id; renderRekapRdm(); document.querySelector('main').scrollTo({ top: 0 }); }
+    function rrTutup() { rrId = null; renderRekapRdm(); }
+    async function rrTambah() {
+        const r = await swal('Tambah Siswa Rekap RDM', formSiswa(), bacaSiswa); if (!r.isConfirmed) return;
+        if (rrList().some(x => rpBersih(x.nama) === rpBersih(r.value.nama))) return toast('Siswa itu sudah ada', 'info');
+        const e = { id: uid(), nama: r.value.nama, nis: r.value.nis, nisn: r.value.nisn, v: {} };
+        rrList().push(e); rrId = e.id; saveDB(); renderRekapRdm();
+    }
+    async function rrDariKelas() {
+        if (!db.kelas.length) return toast('Belum ada kelas', 'info');
+        const r = await Swal.fire({ title: 'Ambil siswa dari kelas', showCancelButton: true, confirmButtonText: 'Tambahkan', cancelButtonText: 'Batal', confirmButtonColor: '#059669', cancelButtonColor: '#334155',
+            html: `<select id="rr-kls" class="field">${db.kelas.map(k => `<option value="${k.id}" ${k.id === db.settings.kelasAktif ? 'selected' : ''}>${esc(k.nama)} (${siswaDi(k.id).length} siswa)</option>`).join('')}</select>`,
+            preConfirm: () => document.getElementById('rr-kls').value });
+        if (!r.isConfirmed) return;
+        const ada = new Set(rrList().map(x => rpBersih(x.nama)));
+        let n = 0;
+        siswaDi(r.value).forEach(s => { if (ada.has(rpBersih(s.nama))) return; ada.add(rpBersih(s.nama)); rrList().push({ id: uid() + n, nama: s.nama, nis: s.nis || '', nisn: s.nisn || '', v: {} }); n++; });
+        saveDB(); renderRekapRdm(); toast(n ? n + ' siswa ditambahkan' : 'Semua siswa sudah ada', n ? 'success' : 'info');
+    }
+    async function rrIdentitas(id) {
+        const e = rrList().find(x => x.id === id); if (!e) return;
+        const r = await swal('Ubah Identitas Siswa', formSiswa(e), bacaSiswa); if (!r.isConfirmed) return;
+        if (rrList().some(x => x.id !== id && rpBersih(x.nama) === rpBersih(r.value.nama))) return toast('Nama itu sudah dipakai siswa lain', 'info');
+        Object.assign(e, r.value); saveDB(); renderRekapRdm();
+    }
+    async function rrHapus(id) {
+        const e = rrList().find(x => x.id === id); if (!e) return;
+        if (!await konfirmasi('Hapus rekap ' + e.nama + '?', 'Semua nilai rekap RDM siswa ini ikut terhapus. Data kelas dan Nilai Rapor tidak terpengaruh.', 'Ya, hapus')) return;
+        db.rekapRdm = rrList().filter(x => x.id !== id); if (rrId === id) rrId = null; saveDB(); renderRekapRdm();
+    }
+    async function rrMapelUbah() {
+        const teks = rrMapel().map(r => (r.h ? '# ' : '') + r.n).join('\n');
+        const r = await swal('Daftar Mata Pelajaran', `<p class="text-[11px] text-slate-400 text-left mb-2">Satu baris satu mapel. Awali dengan # untuk judul kelompok tanpa nilai (mis. # Muatan Lokal). Mapel yang diawali "A. ", "B. " tampil sebagai butir tanpa nomor. Mengganti nama mapel mengosongkan nilai lama mapel itu.</p><textarea id="rr-mp" class="field" rows="14" style="min-height:240px">${esc(teks)}</textarea>`, () => {
+            const out = [], seen = new Set();
+            document.getElementById('rr-mp').value.split('\n').map(x => x.trim()).filter(Boolean).forEach(x => {
+                const h = /^#/.test(x), n = x.replace(/^#\s*/, '').trim();
+                if (n && !seen.has(n.toLowerCase())) { seen.add(n.toLowerCase()); out.push(h ? { n, h: 1 } : { n }); }
+            });
+            if (!out.some(x => !x.h)) { Swal.showValidationMessage('Minimal satu mata pelajaran bernilai'); return false; }
+            return out;
+        });
+        if (!r.isConfirmed) return;
+        db.settings.rdmMapel = r.value; saveDB(); renderRekapRdm(); toast('Daftar mapel disimpan');
+    }
+    async function rrAlamat() {
+        const r = await swal('Alamat untuk kop rekap', `<input id="rr-alm" class="field" placeholder="mis. JL. Sunan Gunungjati Desa ... Kabupaten Cirebon" value="${esc(db.settings.rdmAlamat || '')}">`, () => document.getElementById('rr-alm').value.trim());
+        if (!r.isConfirmed) return;
+        db.settings.rdmAlamat = r.value; saveDB(); toast('Alamat disimpan', 'success');
+    }
+    /* ---- cetak / PDF ---- */
+    function rrHtml(e, tgl) {
+        const t = db.settings, rows = rrMapel(), H = rrHitung(e), k = ttdCfg().kepsek, dots = '(.......................................)';
+        let no = 0;
+        const body = rows.map(r => {
+            const nomor = rrSub(r.n) ? '' : ++no;
+            if (r.h) return `<tr><td class="c">${nomor}</td><td class="nm">${esc(r.n)}</td>${RR_KEYS.map(() => '<td></td>').join('')}<td></td></tr>`;
+            return `<tr><td class="c">${nomor}</td><td class="nm">${esc(r.n)}</td>${RR_KEYS.map(x => { const v = rrNilai(e, r, x); return `<td class="c">${v !== null ? esc(fmtN(v)) : H.act.includes(x) ? '-' : ''}</td>`; }).join('')}<td class="c">${H.rata[r.n] === null ? '' : esc(H.rata[r.n])}</td></tr>`;
+        }).join('');
+        return `<style>@media print{.ps-table.rr-t th,.ps-table.rr-t td{padding:3px 2px;font-size:8.5pt;white-space:normal;word-break:break-word}.ps-table.rr-t th{font-size:8pt}.ps-table.rr-t td.nm{padding-left:4px}}</style>
+            <div class="ps-kop"><p style="margin:0;font-weight:700;font-size:10.5pt;color:#111">KEMENTERIAN AGAMA REPUBLIK INDONESIA</p><h1>${esc(t.nama)}</h1>${t.rdmAlamat ? `<p style="font-style:italic">${esc(t.rdmAlamat)}</p>` : ''}</div>
+            <table class="ps-info"><tr><td class="l">NAMA</td><td>: ${esc(e.nama)}</td><td class="l">Madrasah</td><td>: ${esc(t.nama)}</td></tr><tr><td class="l">NIS</td><td>: ${esc(e.nis || '-')}</td><td class="l">NISN</td><td>: ${esc(e.nisn || '-')}</td></tr></table>
+            <h2 style="text-align:center;font-size:12.5pt;margin:6px 0 8px">REKAP HASIL BELAJAR</h2>
+            <table class="ps-table rr-t" style="table-layout:fixed;width:100%"><colgroup><col style="width:4%"><col style="width:23%">${RR_KEYS.map(() => '<col style="width:5.5%">').join('')}<col style="width:7%"></colgroup>
+            <thead><tr><th colspan="2" rowspan="2">Mata Pelajaran</th>${RR_KELAS.map(x => `<th colspan="2">${x}</th>`).join('')}<th rowspan="2">Rata-<br>rata</th></tr><tr>${RR_KELAS.map(() => '<th>Ganjil</th><th>Genap</th>').join('')}</tr></thead>
+            <tbody>${body}<tr><td colspan="14" style="text-align:right"><b>Jumlah</b></td><td class="c"><b>${H.jml === null ? '' : esc(H.jml)}</b></td></tr></tbody></table>
+            <div style="margin:14px 0 0 56%;font-size:10pt;text-align:left;break-inside:avoid">${esc(tgl)}<br>${esc(k.jabatan || 'Kepala Madrasah')}<div style="height:${k.img ? k.tinggi : 56}px;display:flex;align-items:center">${k.img ? `<img src="${k.img}" decoding="sync" style="max-height:${k.tinggi}px;max-width:100%;object-fit:contain">` : ''}</div>${k.tanpaNama && k.img ? '' : `<b><u>${k.nama ? esc(k.nama) : dots}</u></b>${k.nip ? `<br>NIP. ${esc(k.nip)}` : ''}`}</div>`;
+    }
+    function rrCetak(id) {
+        const L = (id ? rrList().filter(x => x.id === id) : rrList().slice().sort((a, b) => a.nama.localeCompare(b.nama, 'id'))).filter(e => rrHitung(e).act.length);
+        if (!L.length) return toast('Belum ada nilai untuk dicetak', 'info');
+        const tgl = new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
+        document.getElementById('print-sheet').innerHTML = L.map(e => rrHtml(e, tgl)).join('<div style="break-after:page;page-break-after:always"></div>');
+        const lama = document.title; document.title = id ? 'Rekap ' + L[0].nama : 'Rekap Hasil Belajar';
+        ukuranKertas('portrait', () => { document.title = lama; });
+        setTimeout(() => window.print(), 60);
+    }
+    /* ---- tampilan ---- */
+    function rrEditor(box) {
+        const e = rrList().find(x => x.id === rrId), rows = rrMapel(), H = rrHitung(e);
+        const aksi = `<div class="bg-slate-900 p-4 rounded-2xl border border-slate-800 space-y-3 no-print">
+            <div class="flex items-center gap-3"><button onclick="rrTutup()" class="${BTN2}"><i class="fas fa-arrow-left mr-1.5"></i>Daftar</button>
+            <div class="min-w-0"><h3 class="text-sm font-bold text-slate-100 truncate">${esc(e.nama)}</h3><p class="text-[10px] text-slate-500">${[e.nis ? 'NIS ' + esc(e.nis) : 'Tanpa NIS', e.nisn ? 'NISN ' + esc(e.nisn) : ''].filter(Boolean).join(' · ')}</p></div></div>
+            <div class="grid grid-cols-3 gap-2"><button onclick="rrIdentitas('${e.id}')" class="${BTN2}"><i class="fas fa-pen mr-1"></i>Identitas</button><button onclick="rrCetak('${e.id}')" class="${BTN1}"><i class="fas fa-print mr-1"></i>Cetak / PDF</button><button onclick="rrHapus('${e.id}')" class="${BTN3}"><i class="fas fa-trash mr-1"></i>Hapus</button></div></div>`;
+        const th2 = RR_KEYS.map(k => `<th class="px-1 py-1 text-center text-[9px] ${k.endsWith('G') ? 'border-l border-slate-800' : ''}">${k.endsWith('G') ? 'Gj' : 'Gn'}</th>`).join('');
+        const body = rows.map((r, i) => r.h ? `<tr class="bg-slate-950/60"><td colspan="14" class="px-3 py-2 font-bold text-slate-200">${esc(r.n)}</td></tr>`
+            : `<tr><td class="px-3 py-1.5 sticky left-0 bg-slate-900 z-[1] min-w-[9rem] ${rrSub(r.n) ? 'pl-6 text-slate-300' : 'font-semibold text-slate-100'}">${esc(r.n)}</td>${RR_KEYS.map(k => `<td class="px-0.5 py-1 ${k.endsWith('G') ? 'border-l border-slate-800' : ''}"><input data-c="${k}" inputmode="decimal" placeholder="–" value="${esc(rrNilai(e, r, k) ?? '')}" onchange="rrSet('${e.id}',${i},'${k}',this)" onkeydown="rrEnter(event,this)" class="w-11 text-center bg-slate-950 border border-slate-700 rounded-md py-2 text-xs text-slate-100 outline-none focus:border-accent-500"></td>`).join('')}<td id="rr-r-${i}" class="px-2 text-center font-black text-accent-400">${fmtN(H.rata[r.n] ?? null)}</td></tr>`).join('');
+        box.innerHTML = aksi + `<div class="bg-slate-900 p-4 rounded-2xl border border-slate-800 space-y-3 no-print"><div class="overflow-x-auto rounded-xl border border-slate-800"><table id="rr-grid" class="w-full text-xs"><thead class="bg-slate-950 text-slate-400 uppercase text-[10px] tracking-wider">
+            <tr><th rowspan="2" class="px-3 py-2 text-left sticky left-0 bg-slate-950 z-[1]">Mata Pelajaran</th>${RR_KELAS.map(x => `<th colspan="2" class="px-1 py-2 text-center border-l border-slate-800">${x}</th>`).join('')}<th rowspan="2" class="px-2 py-2 text-center">Rata-rata</th></tr><tr>${th2}</tr></thead>
+            <tbody class="divide-y divide-slate-800">${body}<tr class="bg-slate-950"><td colspan="13" class="px-3 py-2 text-right font-black text-slate-100">Jumlah</td><td id="rr-j" class="px-2 text-center font-black text-slate-100">${fmtN(H.jml)}</td></tr></tbody></table></div>
+            <p class="text-[10px] text-slate-500 leading-relaxed">Gj = Ganjil, Gn = Genap. Ketik nilai 0–100, Enter pindah ke bawah. Rata-rata = jumlah nilai dibagi jumlah semester yang terisi (mapel kosong di semester terisi dihitung 0, sama seperti rekap RDM). Jumlah = total rata-rata.</p></div>`;
+    }
+    function renderRekapRdm() {
+        const box = document.getElementById('rr-box'); if (!box) return;
+        if (rrId && !rrList().some(x => x.id === rrId)) rrId = null;
+        if (rrId) return rrEditor(box);
+        const L = rrList().slice().sort((a, b) => a.nama.localeCompare(b.nama, 'id'));
+        const head = `<div class="bg-slate-900 p-4 rounded-2xl border border-slate-800 space-y-3 no-print">
+            <h3 class="text-sm font-bold text-slate-100"><i class="fas fa-table-list text-accent-400 mr-2"></i>Rekap Hasil Belajar (Format RDM)</h3>
+            <p class="text-[11px] text-slate-400">Ketik nilai dari rekap RDM tiap siswa (kelas I–VI, Ganjil/Genap). Rata-rata dan Jumlah dihitung otomatis, lalu bisa dicetak atau disimpan sebagai PDF dengan format yang sama.</p>
+            <div class="grid grid-cols-2 gap-2"><button onclick="rrTambah()" class="${BTN1}"><i class="fas fa-user-plus mr-1.5"></i>Tambah Siswa</button><button onclick="rrDariKelas()" class="${BTN2}"><i class="fas fa-users mr-1.5"></i>Ambil dari Kelas</button>
+            <button onclick="rrMapelUbah()" class="${BTN2}"><i class="fas fa-list-ul mr-1.5"></i>Daftar Mapel</button><button onclick="rrAlamat()" class="${BTN2}"><i class="fas fa-location-dot mr-1.5"></i>Alamat Kop</button></div>
+            ${L.length ? `<button onclick="rrCetak()" class="${BTN2} w-full"><i class="fas fa-file-pdf mr-1.5"></i>Cetak / PDF semua siswa (1 halaman per siswa)</button>` : ''}</div>`;
+        const kartu = L.length ? `<div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">${L.map(e => `<div class="bg-slate-900 p-3 rounded-2xl border border-slate-800 flex items-center gap-3">
+            <button onclick="rrBuka('${e.id}')" class="flex-1 min-w-0 text-left"><p class="text-sm font-bold text-slate-100 truncate">${esc(e.nama)}</p><p class="text-[10px] text-slate-500">${rrTerisi(e)} nilai terisi${e.nisn ? ' · NISN ' + esc(e.nisn) : ''}</p></button>
+            <button onclick="rrBuka('${e.id}')" class="w-10 h-10 text-slate-500 hover:text-accent-400 transition" title="Isi / ubah nilai"><i class="fas fa-pen"></i></button>
+            <button onclick="rrCetak('${e.id}')" class="w-10 h-10 text-slate-500 hover:text-accent-400 transition" title="Cetak / PDF"><i class="fas fa-print"></i></button></div>`).join('')}</div>`
+            : `<div class="grid">${kosong('fa-table-list', 'Belum ada rekap', 'Tekan "Ambil dari Kelas" untuk menambah banyak siswa sekaligus, atau "Tambah Siswa".')}</div>`;
+        box.innerHTML = head + kartu;
     }
 
     /* ============================================================
