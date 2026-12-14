@@ -824,7 +824,7 @@
         row.querySelector('[data-k="es"]').classList.toggle('bad', String(r.es || '').trim() !== '' && (es === null || es < 0 || es > u.nEsai));
         const dl = row.querySelector('[data-del]'); if (dl) dl.disabled = !rowAda(u.id, sid);
         document.getElementById('nv-' + sid).textContent = fmtN(v);
-        document.getElementById('st-' + sid).innerHTML = badgeStatus(v, u.kkm) + (r.kt !== undefined && r.kt !== '' ? ' <span class="text-[9px] font-bold text-amber-400">katrol</span>' : '');
+        document.getElementById('st-' + sid).innerHTML = badgeStatus(v, u.kkm) + (r.kt !== undefined && r.kt !== '' ? ' <span class="text-[9px] font-bold text-amber-400">katrol · murni ' + fmtN(hitung(u, { pg: r.pg, es: r.es })) + '</span>' : '');
     }
     function updateInStats(u) {
         const st = statUjian(u);
@@ -1161,9 +1161,26 @@
        ============================================================ */
     const PB_J = { harian: ['Ulangan Harian', 'h', 'ph', 'h'], sts: ['STS', 'u', 'pu', 'u'], sas: ['SAS', 's', 'ps', 'sas'] };
     const pbJ = () => PB_J[db.settings.pbJenis] ? db.settings.pbJenis : 'sas';
+    /* Asal nilai: murni = sebelum katrol; katrol = hasil katrol (null bila tidak dikatrol). */
+    function asalNilai(R, m, s, key) {
+        const rec = (R.n[m.id] || {})[s.id] || {}, kini = rpNilai(R, m, s, true)[key];
+        let murni = kini, kena = false;
+        const asli = (k, cur) => { const e = (rec.km || {})[k]; if (e && num(cur) === num(e.k)) { kena = true; return e.a; } return cur; };
+        const sah = v => v !== null && v >= 0 && v <= 100 ? v : null;
+        if (key === 'sas' && m.sas) {
+            const u = ujianById(m.sas), r = u && recOf(u.id, s.id);
+            if (r && r.kt !== undefined && r.kt !== '') { kena = true; murni = hitung(u, { pg: r.pg, es: r.es }); }
+        } else if (key === 'h' && uhDaftar(m).length) {
+            const uh = {}; Object.keys(rec.uh || {}).forEach(id => { uh[id] = asli('uh:' + id, rec.uh[id]); });
+            const v = uhRata(m, Object.assign({}, rec, { uh })); if (kena) murni = v;
+        } else {
+            const k = key === 'sas' ? 's' : key, v = asli(k, rec[k]); if (kena) murni = sah(num(v));
+        }
+        return { murni, katrol: kena ? kini : null };
+    }
     function pbRows(kid, R, m, jk) {
         const key = PB_J[jk][3], pk = PB_J[jk][2];
-        let rows = siswaDi(kid).map(x => { const mn = rpNilai(R, m, x, true), ef = rpNilai(R, m, x), rec = (R.n[m.id] || {})[x.id] || {}; return { s: x, awal: mn[key], pb: rec[pk], akhir: ef[key] }; });
+        let rows = siswaDi(kid).map(x => { const mn = rpNilai(R, m, x, true), ef = rpNilai(R, m, x), rec = (R.n[m.id] || {})[x.id] || {}; return { s: x, awal: mn[key], ...asalNilai(R, m, x, key), pb: rec[pk], akhir: ef[key] }; });
         rpRank(rows, 'awal');
         rows.sort((a, b) => (a.rank ?? 1e9) - (b.rank ?? 1e9) || a.s.nama.localeCompare(b.s.nama, 'id'));
         if (db.settings.pbFilter === 'bawah') rows = rows.filter(r => r.awal !== null && r.awal < kkmMapel(m));
@@ -1232,15 +1249,16 @@
         box.innerHTML = ctrl + `<div class="bg-slate-900 p-4 rounded-2xl border border-slate-800">
             <h3 class="text-sm font-bold text-slate-100"><i class="fas fa-arrow-trend-up text-accent-400 mr-2"></i>Perbaikan ${esc(PB_J[jk][0])} · ${esc(m.nama)}</h3>
             <p class="text-[11px] text-slate-500 mb-3">Urut peringkat 1 sampai akhir (nilai awal). Di bawah KKM: ${bawah} siswa · tuntas setelah perbaikan: ${naik}.</p>
-            <div class="overflow-x-auto rounded-xl border border-slate-800"><table class="w-full text-xs"><thead class="bg-slate-950 text-slate-400 uppercase text-[10px] tracking-wider"><tr>${th('Rank')}<th class="px-3 py-3 text-left sticky left-0 bg-slate-950 z-[1]">Nama</th>${th('Nilai Awal')}${th('Perbaikan')}${th('Nilai Akhir')}${th('Keterangan')}${th('Hapus')}</tr></thead>
+            <div class="overflow-x-auto rounded-xl border border-slate-800"><table class="w-full text-xs"><thead class="bg-slate-950 text-slate-400 uppercase text-[10px] tracking-wider"><tr>${th('Rank')}<th class="px-3 py-3 text-left sticky left-0 bg-slate-950 z-[1]">Nama</th>${th('Murni')}${th('Katrol')}${th('Perbaikan')}${th('Nilai Akhir')}${th('Keterangan')}${th('Hapus')}</tr></thead>
             <tbody class="divide-y divide-slate-800">${rows.length ? rows.map(r => `<tr class="hover:bg-slate-800/60"><td class="px-3 py-2 text-center font-black text-slate-300 whitespace-nowrap">${r.rank ? rpMedali(r.rank) + r.rank : '–'}</td>
             <td class="px-3 py-2 font-semibold text-slate-100 whitespace-nowrap sticky left-0 bg-slate-900 z-[1]">${esc(r.s.nama)}</td>
-            <td class="px-3 py-2 text-center font-bold ${r.awal === null ? 'text-slate-600' : r.awal < kkm ? 'text-red-400' : 'text-slate-200'}">${fmtN(r.awal)}</td>
+            <td class="px-3 py-2 text-center font-bold ${r.murni === null ? 'text-slate-600' : r.murni < kkm ? 'text-red-400' : 'text-slate-200'}">${fmtN(r.murni)}</td>
+            <td class="px-3 py-2 text-center font-bold ${r.katrol === null ? 'text-slate-600' : 'text-amber-400'}">${fmtN(r.katrol)}</td>
             <td class="px-2 py-1.5 text-center"><input type="number" min="0" max="100" step="any" inputmode="decimal" enterkeyhint="next" data-k="pb" class="field !w-[5.5rem] !min-h-[40px] !px-1 !py-1 text-center" value="${esc(r.pb ?? '')}" oninput="pbSet('${r.s.id}',this)" onkeydown="rpEnter(event,this)"></td>
             <td id="pb-ak-${r.s.id}" class="px-3 py-2 text-center font-black ${r.akhir === null ? 'text-slate-600' : r.akhir < kkm ? 'text-red-400' : 'text-accent-400'}">${fmtN(r.akhir)}</td>
             <td id="pb-kt-${r.s.id}" class="px-3 py-2 text-center">${pbKet(r, kkm)}</td>
-            <td class="px-2 py-1.5 text-center"><button type="button" id="pb-del-${r.s.id}" onclick="pbHapus('${r.s.id}')" class="rbtn del" title="Hapus nilai perbaikan (nilai awal tetap aman)" aria-label="Hapus perbaikan" ${r.pb !== undefined && String(r.pb).trim() !== '' ? '' : 'disabled'}><i class="fas fa-trash-can"></i></button></td></tr>`).join('') : '<tr><td colspan="7" class="px-3 py-8 text-center text-slate-500">Tidak ada siswa yang di bawah KKM.</td></tr>'}</tbody></table></div>
-            <p class="text-[10px] text-slate-500 mt-2">Nilai akhir = yang lebih tinggi antara nilai awal dan nilai perbaikan. Nilai ini ikut terbaca di Rekap dan Nilai Rapor. Tombol tempat sampah hanya menghapus nilai perbaikan, nilai awal tidak ikut terhapus.</p></div>`;
+            <td class="px-2 py-1.5 text-center"><button type="button" id="pb-del-${r.s.id}" onclick="pbHapus('${r.s.id}')" class="rbtn del" title="Hapus nilai perbaikan (nilai awal tetap aman)" aria-label="Hapus perbaikan" ${r.pb !== undefined && String(r.pb).trim() !== '' ? '' : 'disabled'}><i class="fas fa-trash-can"></i></button></td></tr>`).join('') : '<tr><td colspan="8" class="px-3 py-8 text-center text-slate-500">Tidak ada siswa yang di bawah KKM.</td></tr>'}</tbody></table></div>
+            <p class="text-[10px] text-slate-500 mt-2">Murni = hasil asli sebelum katrol. Nilai awal = katrol bila ada, selain itu murni. Nilai akhir = yang lebih tinggi antara nilai awal dan nilai perbaikan. Nilai ini ikut terbaca di Rekap dan Nilai Rapor. Tombol tempat sampah hanya menghapus nilai perbaikan, nilai awal tidak ikut terhapus.</p></div>`;
     }
     function pbCetak() {
         const kid = rpKid(), R = rpR(kid), m = rpMapel(R), t = db.settings, kl = kelasById(kid); if (!m) return toast('Belum ada mata pelajaran', 'info');
@@ -1252,9 +1270,9 @@
         const nl = v => v === null ? '–' : esc(fmtN(v));
         document.getElementById('print-sheet').innerHTML = `<div class="ps-kop"><h1>${esc(t.nama)}</h1><h2>DAFTAR PERBAIKAN NILAI ${esc(PB_J[jk][0].toUpperCase())}</h2><p>${esc(teksPeriode(t.tahun))}</p></div>
             <table class="ps-info"><tr><td class="l">Mata Pelajaran</td><td>: <b>${esc(m.nama)}</b></td><td class="l">Kelas</td><td>: ${esc(kl ? kl.nama : '-')}</td></tr><tr><td class="l">KKM</td><td>: ${fmtN(kkm)}</td><td class="l">Jumlah Siswa</td><td>: ${rows.length}</td></tr></table>
-            <table class="ps-table"><thead><tr><th>Peringkat</th><th>Nama Siswa</th><th>Nilai Awal</th><th>Perbaikan</th><th>Nilai Akhir</th><th>Keterangan</th></tr></thead><tbody>${rows.map(r => `<tr><td class="c">${r.rank ?? '–'}</td><td class="nm">${esc(r.s.nama)}</td><td class="c">${r.awal !== null && r.awal < kkm ? `<span class="ps-no">${nl(r.awal)}</span>` : nl(r.awal)}</td><td class="c">${r.pb !== undefined && String(r.pb).trim() !== '' ? esc(String(r.pb)) : '–'}</td><td class="c"><b>${nl(r.akhir)}</b></td><td class="c">${ket(r)}</td></tr>`).join('')}</tbody></table>
+            <table class="ps-table"><thead><tr><th>Peringkat</th><th>Nama Siswa</th><th>Nilai Murni</th><th>Katrol</th><th>Perbaikan</th><th>Nilai Akhir</th><th>Keterangan</th></tr></thead><tbody>${rows.map(r => `<tr><td class="c">${r.rank ?? '–'}</td><td class="nm">${esc(r.s.nama)}</td><td class="c">${r.murni !== null && r.murni < kkm ? `<span class="ps-no">${nl(r.murni)}</span>` : nl(r.murni)}</td><td class="c">${nl(r.katrol)}</td><td class="c">${r.pb !== undefined && String(r.pb).trim() !== '' ? esc(String(r.pb)) : '–'}</td><td class="c"><b>${nl(r.akhir)}</b></td><td class="c">${ket(r)}</td></tr>`).join('')}</tbody></table>
             <div class="ps-sum"><div><b>${bawah}</b><span>Di bawah KKM</span></div><div><b>${naik}</b><span>Tuntas setelah perbaikan</span></div><div><b>${bawah - naik}</b><span>Masih remedi</span></div></div>
-            <p class="ps-note">Urut peringkat berdasarkan nilai awal. Nilai akhir adalah yang lebih tinggi antara nilai awal dan nilai perbaikan${db.settings.pbCap ? `; nilai perbaikan dibatasi maksimal KKM (${fmtN(kkm)})` : ''}.</p>
+            <p class="ps-note">Urut peringkat berdasarkan nilai awal. Nilai awal adalah nilai katrol bila ada, selain itu nilai murni. Nilai akhir adalah yang lebih tinggi antara nilai awal dan nilai perbaikan${db.settings.pbCap ? `; nilai perbaikan dibatasi maksimal KKM (${fmtN(kkm)})` : ''}.</p>
             ${ttdHtml(tgl, t.guru ? 'Guru Mata Pelajaran' : 'Guru')}`;
         const lama = document.title; document.title = 'Perbaikan ' + PB_J[jk][0] + ' ' + m.nama + ' - ' + (kl ? kl.nama : '');
         ukuranKertas('portrait', () => { document.title = lama; });
@@ -1344,7 +1362,7 @@
         if (uhId && !uh) return;
         katrolDialog({ sub: NK[kind].judul + (uh ? ' · ' + uh.nama : '') + ' · ' + m.nama, kkm: kkmMapel(m), siswa: sis,
             cur: s => { const rec = (R.n[m.id] || {})[s.id] || {}; return uh ? uhNilai(rec, uh.id) : num(rec[k]); },
-            apply: (s, T) => { const mm = R.n[m.id] || (R.n[m.id] = {}), rec = mm[s.id] || (mm[s.id] = {}); if (uh) (rec.uh || (rec.uh = {}))[uh.id] = String(T); else rec[k] = String(T); },
+            apply: (s, T) => { const mm = R.n[m.id] || (R.n[m.id] = {}), rec = mm[s.id] || (mm[s.id] = {}); const kk = uh ? 'uh:' + uh.id : k, cur = uh ? (rec.uh || {})[uh.id] : rec[k], km = rec.km || (rec.km = {}), e = km[kk]; km[kk] = { a: e && num(cur) === num(e.k) ? e.a : (cur ?? ''), k: String(T) }; if (uh) (rec.uh || (rec.uh = {}))[uh.id] = String(T); else rec[k] = String(T); },
             selesai: () => nkRender(kind) });
     }
     function rowRekap(rank, r, u) {
